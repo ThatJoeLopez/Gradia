@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="210mm" height="297mm" viewBox="0 0 210 297">
+  <defs id="defs2">
+    <linearGradient inkscape:collect="always" id="Sunset_Strip">
+      <stop style="stop-color:#ff5e3a;stop-opacity:1" offset="0" id="stop1"/>
+      <stop style="stop-color:#ffcc00;stop-opacity:0.5" offset="0.5" id="stop2"/>
+      <stop style="stop-color:#5e2bff;stop-opacity:1" offset="1" id="stop3"/>
+    </linearGradient>
+    <linearGradient inkscape:collect="always" xlink:href="#Sunset_Strip" id="linearGradient4" x1="10" y1="20" x2="100" y2="20" gradientUnits="userSpaceOnUse"/>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="white"/>
+      <stop offset="100%" stop-color="rgb(0,0,40)" stop-opacity=".2"/>
+    </radialGradient>
+    <linearGradient id="empty"/>
+  </defs>
+  <rect style="fill:url(#linearGradient4)" width="90" height="40" x="10" y="20"/>
+</svg>

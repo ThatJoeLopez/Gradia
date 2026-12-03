@@ -1,0 +1,10 @@
+/* A typical hand-written stylesheet with several gradient forms */
+.hero {
+  background-image: linear-gradient(to right, #ff7e5f, #feb47b);
+}
+/* Ocean Breeze */ --brand-ocean: linear-gradient(135deg, rgb(0 128 255) 0%, 30%, hsl(180 100% 40%) 60% 80%, #002 100%);
+.fade { background: linear-gradient(90deg, rgba(255, 0, 0, 0) 0%, rgba(255, 0, 0, 1) 100%); }
+.wheel { background: conic-gradient(from 0deg, red, yellow 60deg, lime 120deg, aqua 180deg, blue 240deg, magenta 300deg, red); }
+.perceptual { background: linear-gradient(in oklab 90deg, blue, yellow); }
+.broken { background: linear-gradient(90deg, notacolor 0%, blue 100%); }
+.pixels { background: linear-gradient(90deg, red 10px, blue 50px); }

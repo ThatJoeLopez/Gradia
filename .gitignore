@@ -1,0 +1,19 @@
+# build output
+dist/
+*.zxp
+
+# local signing configuration: certificate path and password never go into the repo
+tools/sign.config.bat
+tools/sign.config.sh
+*.p12
+*.pfx
+
+# starter gradients: generated locally, not published (see starter-gradients/README.md)
+starter-gradients/*
+!starter-gradients/README.md
+
+# local
+node_modules/
+.DS_Store
+Thumbs.db
+*.tmp
