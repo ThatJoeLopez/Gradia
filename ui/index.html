@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gradia</title>
+  <link rel="stylesheet" href="css/gradia.css">
+</head>
+<body>
+  <div id="app">
+    <header class="bar top">
+      <label class="target" title="Where gradients are applied">
+        <span class="lbl">Apply to</span>
+        <select id="target"></select>
+      </label>
+      <div class="seg" id="mode" title="Replace the gradient on an existing instance, or add a new one">
+        <button data-mode="replace" class="on">Replace</button><button data-mode="add">Add new</button>
+      </div>
+      <span class="grow"></span>
+      <button id="btn-capture" class="primary" title="Save the gradient from the selected layer, effect or property">Save from layer</button>
+      <button id="btn-new" class="icon" title="New gradient">＋</button>
+      <button id="btn-menu" class="icon" title="Import, export, settings">⋯</button>
+    </header>
+    <div class="bar tools">
+      <input id="search" type="search" placeholder="Search names, tags (tag:metal), folders" autocomplete="off">
+      <select id="sort" title="Sort">
+        <option value="library">Library order</option>
+        <option value="name">Name</option>
+        <option value="recent">Recently used</option>
+        <option value="newest">Newest</option>
+        <option value="hue">Hue</option>
+        <option value="light">Lightness</option>
+      </select>
+      <button id="btn-view" class="icon" title="Thumbnail style: conic sweep / linear">◔</button>
+      <input id="size" type="range" min="32" max="256" step="4" value="72" title="Thumbnail size">
+    </div>
+    <div class="body">
+      <nav id="sidebar"></nav>
+      <main id="gridwrap" tabindex="0">
+        <div id="grid"></div>
+        <div id="empty" class="empty hidden"></div>
+      </main>
+    </div>
+    <footer class="bar status"><span id="status">Loading…</span><span class="grow"></span><span id="count"></span></footer>
+    <div id="tip" class="tip hidden"><canvas width="160" height="160"></canvas><div class="tipname"></div><div class="tipmeta"></div></div>
+    <div id="ctx" class="menu hidden"></div>
+    <div id="modal" class="modal hidden"><div class="dialog"></div></div>
+    <section id="editor" class="editor hidden"></section>
+  </div>
+  <script src="js/boot.js"></script>
+  <script src="js/host.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/license.js"></script>
+  <script src="js/grid.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/actions.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

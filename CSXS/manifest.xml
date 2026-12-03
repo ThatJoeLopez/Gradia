@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Gradia CEP panel. Host range covers After Effects 2024 (24.0) and every later release.
+  Node.js is enabled (mixed context) for file access: library folders, import/export, temp presets.
+-->
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.gradia.panel" ExtensionBundleVersion="1.0.0"
+                   ExtensionBundleName="Gradia" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList>
+    <Extension Id="com.gradia.panel.main" Version="1.0.0" />
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="AEFT" Version="[24.0,99.9]" />
+    </HostList>
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="11.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.gradia.panel.main">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./ui/index.html</MainPath>
+          <ScriptPath>./host/gradia.jsx</ScriptPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Gradia</Menu>
+          <Geometry>
+            <Size><Height>760</Height><Width>440</Width></Size>
+            <MinSize><Height>320</Height><Width>260</Width></MinSize>
+            <MaxSize><Height>4000</Height><Width>4000</Width></MaxSize>
+          </Geometry>
+          <Icons>
+            <Icon Type="Normal">./ui/assets/icon-light.png</Icon>
+            <Icon Type="RollOver">./ui/assets/icon-light.png</Icon>
+            <Icon Type="DarkNormal">./ui/assets/icon-dark.png</Icon>
+            <Icon Type="DarkRollOver">./ui/assets/icon-dark.png</Icon>
+          </Icons>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>
