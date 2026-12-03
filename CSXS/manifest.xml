@@ -3,10 +3,10 @@
   Gradia CEP panel. Host range covers After Effects 2024 (24.0) and every later release.
   Node.js is enabled (mixed context) for file access: library folders, import/export, temp presets.
 -->
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.gradia.panel" ExtensionBundleVersion="1.0.0"
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.gradia.panel" ExtensionBundleVersion="1.0.1"
                    ExtensionBundleName="Gradia" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.gradia.panel.main" Version="1.0.0" />
+    <Extension Id="com.gradia.panel.main" Version="1.0.1" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList>

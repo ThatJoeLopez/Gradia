@@ -1,6 +1,6 @@
 {
   "name": "gradia",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Gradient library panel for Adobe After Effects: browse, apply, edit, capture, import and export gradients.",
   "license": "UNLICENSED",

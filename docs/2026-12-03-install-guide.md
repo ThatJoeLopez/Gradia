@@ -5,7 +5,7 @@ Gradia works in Adobe After Effects 2024 and later, on Windows 10/11 and macOS.
 ## Install (recommended)
 
 1. Close After Effects.
-2. Unzip the download. Keep `Gradia-1.0.0.zxp` and the installer script in the same folder.
+2. Unzip the download. Keep `Gradia-1.0.1.zxp` and the installer script in the same folder.
 3. Run the installer for your system:
    - **Windows:** double-click **Install Gradia (Windows).bat**.
    - **macOS:** double-click **Install Gradia (macOS).command**. If macOS blocks it, open System Settings › Privacy & Security and click *Open Anyway*.
@@ -16,7 +16,7 @@ The installer uses Adobe's own plugin installer (UPIA), which comes with the Cre
 ## Install with the aescripts ZXP Installer (alternative)
 
 1. Download the free [ZXP Installer from aescripts + aeplugins](https://aescripts.com/learn/zxp-installer/).
-2. Drag `Gradia-1.0.0.zxp` onto it.
+2. Drag `Gradia-1.0.1.zxp` onto it.
 3. Restart After Effects and open **Window › Extensions › Gradia**.
 
 ## Where Gradia keeps your gradients
