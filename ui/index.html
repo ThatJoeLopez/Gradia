@@ -9,28 +9,23 @@
 <body>
   <div id="app">
     <header class="top">
-      <div class="applyto">
-        <span class="lbl">Apply to</span>
-        <div class="pills" id="targets"></div>
-      </div>
-      <div class="pills sub hidden" id="subtargets"></div>
-      <div class="actionsrow">
+      <div class="hrow">
+        <label class="lbl" for="target">Apply to</label>
+        <select id="target" title="Where the gradient goes on the selected layers"></select>
         <div class="seg" id="mode" title="What to do when the layer already has one">
-          <button data-mode="replace" class="on">Replace existing</button><button data-mode="add">Add new</button>
+          <button data-mode="replace" class="on" title="Change the gradient that's already there">Replace</button><button data-mode="add" title="Add another one">Add</button>
         </div>
-        <span class="grow"></span>
-        <button id="btn-capture" title="Save the gradient from the selected layer into your library">Save from layer</button>
+      </div>
+      <div class="hrow">
+        <div class="searchbox"><input id="search" type="search" placeholder="Search" autocomplete="off"></div>
+        <select id="show" title="Which gradients to show"></select>
+        <button id="btn-view" class="icon" title="Sort, thumbnail style and size"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h7.1a2 2 0 0 1 3.8 0H14v1.5h-1.1a2 2 0 0 1-3.8 0H2zm0 6.5h1.1a2 2 0 0 1 3.8 0H14V12H6.9a2 2 0 0 1-3.8 0H2z"/></svg></button>
+        <button id="btn-capture" title="Save from layer: copy the gradient on the selected layer into your library"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.3 1.6a1.9 1.9 0 0 1 2.7 2.7l-1.6 1.6.7.7-1.1 1.1-.7-.7-5.6 5.6H3.3v-2.4l5.6-5.6-.7-.7 1.1-1.1.7.7zM4.5 11.3v.9h.9l5.4-5.4-.9-.9z"/></svg><span>Save from layer</span></button>
         <button id="btn-new" class="icon" title="New gradient">＋</button>
         <button id="btn-menu" class="icon" title="Import, export, settings">⋯</button>
       </div>
     </header>
-    <div class="tools">
-      <button id="btn-side" class="icon" title="Show folders, favorites and tags">☰</button>
-      <div class="searchbox"><input id="search" type="search" placeholder="Search" autocomplete="off"></div>
-      <button id="btn-view" title="Sort, thumbnail style and size">View ▾</button>
-    </div>
     <div class="body">
-      <nav id="sidebar" class="collapsed"></nav>
       <main id="gridwrap" tabindex="0">
         <div id="grid"></div>
         <div id="empty" class="empty hidden"></div>
@@ -49,7 +44,7 @@
       <div class="prow"><span class="lbl">Style</span>
         <div class="seg" id="thumbmode"><button data-v="conic">Circle</button><button data-v="linear">Linear</button></div>
       </div>
-      <div class="prow"><span class="lbl">Size</span><input id="size" type="range" min="32" max="256" step="4" value="72"></div>
+      <div class="prow"><span class="lbl">Size</span><input id="size" type="range" min="32" max="256" step="4" value="56"></div>
     </div>
     <div id="ctx" class="menu hidden"></div>
     <div id="modal" class="modal hidden"><div class="dialog"></div></div>

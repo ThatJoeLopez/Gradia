@@ -7,13 +7,13 @@
     target: 'colorama',
     mode: 'replace',             // 'replace' | 'add'
     thumbMode: 'conic',          // 'conic' | 'linear'
-    thumbSize: 72,
+    thumbSize: 56,
     askBeforeSaving: true,       // capture and diagnostics: ask before saving the AE project
     sort: 'library',
-    sidebar: false,
     collapsed: {},               // section key -> true when folded
     lastImportDir: '',
-    lastExportDir: ''
+    lastExportDir: '',
+    settingsVersion: 2
   };
   var values = {}, file = null, timer = null, legacyDir = null;
 
@@ -26,10 +26,12 @@
     try {
       var saved = JSON.parse(G.fs.readFileSync(file, 'utf8'));
       Object.keys(DEFAULTS).forEach(function (k) { if (saved[k] !== undefined) values[k] = saved[k]; });
+      // 1.0.2 made small disks the default; settings saved before that still held the old default look
+      if (!(saved.settingsVersion >= 2)) { values.thumbMode = DEFAULTS.thumbMode; values.thumbSize = DEFAULTS.thumbSize; values.settingsVersion = DEFAULTS.settingsVersion; }
       // version 1.0.0 let people pick the library folder; offer once to bring those gradients over
       if (saved.libraryDir && G.path.resolve(saved.libraryDir) !== G.path.resolve(libraryDir())) legacyDir = saved.libraryDir;
     } catch (e) { /* first run or unreadable: defaults */ }
-    values.thumbSize = Math.max(32, Math.min(256, +values.thumbSize || 72));
+    values.thumbSize = Math.max(32, Math.min(256, +values.thumbSize || DEFAULTS.thumbSize));
     if (!values.collapsed || typeof values.collapsed !== 'object') values.collapsed = {};
     return values;
   }

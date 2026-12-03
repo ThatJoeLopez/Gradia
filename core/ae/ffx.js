@@ -12,6 +12,7 @@
  */
 var R = require('./riff');
 var colorama = require('./colorama');
+var progradient = require('./progradient');
 var COLORAMA_SSPC_B64 = require('./data/colorama-sspc');
 
 var AE_VERSION_BYTE = { 2024: 0x5f, 2025: 0x60, 2026: 0x61 };
@@ -43,6 +44,7 @@ function buildEffectPreset(opts) {
   head.set(u32be(3), 0);
   head.set(u32be(AE_VERSION_BYTE[opts.aeVersion || 2024] || 0x5f), 4);
   head.set(u32be(7), 8);
+  if (opts.head) head.set(hexBytes(opts.head), 0);
   var besc = R.list('besc', [
     R.leaf('beso', hexBytes(BESO_HEX)),
     R.list('tdsp', [R.leaf('tdot', u32be(0xffffffff)), R.leaf('tdpl', u32be(2)),
@@ -87,6 +89,17 @@ function coloramaPreset(gradient, opts) {
   return buildEffectPreset({ matchName: 'APC Colorama', displayName: opts.displayName || 'Colorama', sspc: sspc, aeVersion: opts.aeVersion });
 }
 
+// header of the AE 2026 preset the proGradient block came from; the block uses AE 2026's layout
+var PROGRADIENT_HEAD = '00000003000000610000000a01000000';
+
+/** A proGradient preset holding the gradient (colors, and opacity when the gradient has transparency). */
+function progradientPreset(gradient, opts) {
+  opts = opts || {};
+  var sspc = progradient.effectBlock(gradient);
+  if (!sspc.kids.some(function (k) { return k.id === 'elab'; })) sspc.kids.push(R.leaf('elab', new Uint8Array([0xff])));
+  return buildEffectPreset({ matchName: progradient.MATCH, displayName: opts.displayName || 'proGradient', sspc: sspc, head: PROGRADIENT_HEAD });
+}
+
 /** Read the Colorama palette back out of preset bytes (used by tests and by preset import). */
 function readColoramaPreset(bytes) {
   var doc = R.parse(bytes);
@@ -96,6 +109,6 @@ function readColoramaPreset(bytes) {
 }
 
 module.exports = {
-  buildEffectPreset: buildEffectPreset, coloramaPreset: coloramaPreset, readColoramaPreset: readColoramaPreset,
+  buildEffectPreset: buildEffectPreset, coloramaPreset: coloramaPreset, progradientPreset: progradientPreset, readColoramaPreset: readColoramaPreset,
   coloramaBlock: coloramaBlock, findColoramaPalette: findColoramaPalette, AE_VERSION_BYTE: AE_VERSION_BYTE
 };

@@ -18,5 +18,5 @@
   };
   G.license = license;
   G.updates = updates;
-  G.VERSION = '1.0.1';
+  G.VERSION = '1.0.2';
 })(window.Gradia);

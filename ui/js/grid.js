@@ -99,7 +99,7 @@
   Grid.prototype.layout = function () {
     var w = this.wrap.clientWidth - 16;
     this.cellW = this.size + 22;
-    this.cellH = this.size + (this.size >= 48 ? 44 : 24);
+    this.cellH = this.size + (this.size >= 48 ? 50 : 24);
     this.cols = Math.max(1, Math.floor(w / this.cellW));
     this.padX = 8;
     // blocks: one per section (or one unnamed block), each with its heading y and first row y

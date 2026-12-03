@@ -69,6 +69,10 @@ npm run starter
 It reads `starter-gradients/screenshots/*.jpg` and `starter-gradients/names.json`, then writes `starter.gradia-pack`.
 None of these files is committed.
 
+`tools/build_starter.js` merges the screenshot categories into seven (`CATEGORY_MAP`: Earth & Nature, Iridescent & Gems,
+Metallic, Vivid, Soft, Dark, Colorama Classics) and drops near-duplicates: a gradient whose average OkLab distance to
+one already kept is under `SIMILAR` (0.07) is left out. It prints how many it dropped.
+
 ## Extension points (not implemented yet)
 
 - **Licence activation:** `ui/js/license.js` (`G.license.status / activate / deactivate`).

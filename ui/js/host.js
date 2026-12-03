@@ -34,7 +34,7 @@
    */
   function call(fn, args) {
     var script = '(function(){try{' +
-      'if(typeof GradiaHost==="undefined"||GradiaHost.__version!==2){$.evalFile(new File(' + JSON.stringify(cep ? jsxPath() : '') + '));}' +
+      'if(typeof GradiaHost==="undefined"||GradiaHost.__version!==3){$.evalFile(new File(' + JSON.stringify(cep ? jsxPath() : '') + '));}' +
       'return GradiaHost.' + fn + '(' + literal(args) + ');' +
       '}catch(e){return \'{"ok":false,"code":"HOST_LOAD","error":"\'+String(e.message||e).replace(/["\\\\\\r\\n\\t]/g," ")+\'"}\';}})()';
     return evalScript(script).then(function (res) {

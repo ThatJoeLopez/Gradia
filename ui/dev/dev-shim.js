@@ -170,9 +170,12 @@
     status: function () { return { ok: true, comp: 'Comp 1', layers: [] }; },
     apply: function (a) {
       if (!mock.selection.length) return { ok: false, code: 'NO_SELECTION', error: 'Select one or more layers in the timeline first.' };
-      if (a.target === 'colorshift' || a.target === 'progradient') return { ok: false, code: 'UNSUPPORTED_TARGET', error: 'not supported' };
       var decoded = null;
-      if (a.ffxPath) decoded = FFX.readColoramaPreset(fsSync.readFileSync(a.ffxPath));
+      if (a.ffxPath && a.target === 'progradient') {
+        var R = G.core('ae/riff'), PG = G.core('ae/progradient');
+        var sspc = R.findAll(R.parse(fsSync.readFileSync(a.ffxPath)).root, function (c) { return c.type === 'sspc'; })[0].chunk;
+        decoded = PG.readBlocks([PG.valueChunk(sspc, 'irrealix proGradient-0004').data, PG.valueChunk(sspc, 'irrealix proGradient-0017').data]);
+      } else if (a.ffxPath) decoded = FFX.readColoramaPreset(fsSync.readFileSync(a.ffxPath));
       else if (a.templatePath) decoded = AEP.readGradient(fsSync.readFileSync(a.templatePath), 0x0d, GFILL);
       else if (!a.colors) throw new Error('mock: no gradient data passed');
       mock.lastApply = { args: a, decoded: decoded };
@@ -186,8 +189,7 @@
         ok: true, projectPath: '/projects/demo.aep', dirty: mock.projectDirty, comp: 'Comp 1',
         candidates: [
           { kind: 'project', target: 'shape-fill', label: 'Gradient Fill 1', path: GFILL, layerId: 0x0d, layerName: 'Shape Layer 1', layerIndex: 1 },
-          { kind: 'direct', target: 'ramp', label: 'Gradient Ramp', path: [], colors: [[1, 0.5, 0, 1], [0, 0.2, 1, 1]], layerId: 0x0d, layerName: 'Shape Layer 1', layerIndex: 1 },
-          { kind: 'project', target: 'colorshift', label: 'Color Shift', path: [{ matchName: 'ADBE Effect Parade', nth: 0 }], effectMatchName: 'ColorShift', layerId: 0x0d, layerName: 'Shape Layer 1', layerIndex: 1 }
+          { kind: 'direct', target: 'ramp', label: 'Gradient Ramp', path: [], colors: [[1, 0.5, 0, 1], [0, 0.2, 1, 1]], layerId: 0x0d, layerName: 'Shape Layer 1', layerIndex: 1 }
         ]
       };
     },
@@ -195,7 +197,9 @@
       if (!mock.selection.length) return { ok: false, code: 'NO_SELECTION', error: 'Select the layer that has the effect, then try again.' };
       return {
         ok: true, desktop: '/desktop', projectPath: '/projects/demo.aep', dirty: mock.projectDirty,
-        layers: [{ layerId: 0x0d, layerType: 'shape', effects: [{ matchName: 'MOCK proGradient', path: [{ matchName: 'ADBE Effect Parade', nth: 0 }, { matchName: 'MOCK proGradient', nth: 0 }],
+        layers: [{ layerId: 0x0d, layerType: 'shape', bounds: { left: 100, top: 80, width: 300, height: 200 }, size: [1920, 1080],
+          layerStyles: [{ index: 1, name: 'Gradient Overlay', matchName: 'gradientFill/enabled', children: [{ index: 1, name: 'Scale', matchName: 'gradientFill/scale', type: 'OneD', value: 100 }] }],
+          effects: [{ matchName: 'MOCK effect', path: [{ matchName: 'ADBE Effect Parade', nth: 0 }, { matchName: 'MOCK effect', nth: 0 }],
           settings: [{ index: 1, name: 'Color 1', matchName: 'MOCK-0001', type: 'COLOR', value: [1, 0, 0, 1] }, { index: 2, name: 'Position 1', matchName: 'MOCK-0002', type: 'OneD', value: 0.25 }] }] }]
       };
     },

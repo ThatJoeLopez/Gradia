@@ -4,21 +4,20 @@
  */
 (function (G) {
   'use strict';
-  var Gr = G.core('gradient'), FFX = G.core('ae/ffx'), AEP = G.core('ae/aep'), codecs = G.core('codecs/index'), gradiaCodec = G.core('codecs/gradia');
+  var Gr = G.core('gradient'), FFX = G.core('ae/ffx'), AEP = G.core('ae/aep'), PG = G.core('ae/progradient'), codecs = G.core('codecs/index'), gradiaCodec = G.core('codecs/gradia');
   var fsp = G.fs.promises, path = G.path;
 
-  // group: the "Apply to" button; sub: the second-row button inside Shape and Layer Style
+  // label: the "Apply to" menu; group: heading in that menu
   var TARGETS = [
-    { id: 'colorama', label: 'Colorama', group: 'Colorama' },
-    { id: 'shape-fill', label: 'Shape Gradient Fill', group: 'Shape', sub: 'Fill' },
-    { id: 'shape-stroke', label: 'Shape Gradient Stroke', group: 'Shape', sub: 'Stroke' },
-    { id: 'style-overlay', label: 'Gradient Overlay', group: 'Layer Style', sub: 'Gradient Overlay' },
-    { id: 'style-outerglow', label: 'Outer Glow', group: 'Layer Style', sub: 'Outer Glow' },
-    { id: 'style-innerglow', label: 'Inner Glow', group: 'Layer Style', sub: 'Inner Glow' },
-    { id: 'ramp', label: 'Gradient Ramp', group: 'Gradient Ramp', colors: 2 },
-    { id: 'fourcolor', label: '4-Color Gradient', group: '4-Color', colors: 4 },
-    { id: 'progradient', label: 'proGradient', group: 'proGradient', unsupported: true },
-    { id: 'colorshift', label: 'Color Shift', group: 'Color Shift', unsupported: true }
+    { id: 'colorama', label: 'Colorama', group: 'Effects' },
+    { id: 'progradient', label: 'proGradient', group: 'Effects' },
+    { id: 'ramp', label: 'Gradient Ramp', group: 'Effects', colors: 2 },
+    { id: 'fourcolor', label: '4-Color Gradient', group: 'Effects', colors: 4 },
+    { id: 'shape-fill', label: 'Shape Fill', group: 'Shape layer' },
+    { id: 'shape-stroke', label: 'Shape Stroke', group: 'Shape layer' },
+    { id: 'style-overlay', label: 'Gradient Overlay', group: 'Layer Style' },
+    { id: 'style-outerglow', label: 'Outer Glow', group: 'Layer Style' },
+    { id: 'style-innerglow', label: 'Inner Glow', group: 'Layer Style' }
   ];
   function target(id) { return TARGETS.filter(function (t) { return t.id === id; })[0]; }
 
@@ -69,12 +68,6 @@
     if (applying) { G.ui.status('Still applying the previous gradient…', 'warn'); return null; }
     var tid = opts.target || G.settings.get('target'), t = target(tid), mode = opts.mode || G.settings.get('mode');
     if (!t) return G.ui.status('Pick where to apply the gradient (Apply to).', 'error');
-    if (t.unsupported) {
-      G.ui.alert(t.label + ' isn’t supported yet',
-        'Gradia can’t write ' + esc(t.label) + ' gradients yet. To help add it, put ' + esc(t.label) + ' on a layer, select the layer, ' +
-        'then choose <b>⋯ › Save diagnostic</b>. Send the file it saves to your Desktop to Gradia support.');
-      return null;
-    }
     var g = Gr.normalize(preset), args = { target: tid, mode: mode, presetName: g.name }, files = [], warnings = [];
     applying = true;
     G.ui.status('Applying “' + g.name + '” to ' + t.label + '…');
@@ -83,6 +76,11 @@
         var stops = Gr.bake(g, { maxStops: 64 });
         if (stops.length >= 64 && (g.colorStops.length + g.alphaStops.length) > 64) warnings.push('Colorama holds at most 64 colors; the gradient was simplified to fit.');
         args.ffxPath = await tempFile('ffx', FFX.coloramaPreset(g, { displayName: 'Colorama' }));
+        files.push(args.ffxPath);
+      } else if (tid === 'progradient') {
+        var pstops = Gr.bake(g, { maxStops: 64 });
+        if (pstops.length >= 64 && (g.colorStops.length + g.alphaStops.length) > 64) warnings.push('Gradia keeps proGradient to 64 stops; the gradient was simplified to fit.');
+        args.ffxPath = await tempFile('ffx', FFX.progradientPreset(g, { displayName: 'proGradient' }));
         files.push(args.ffxPath);
       } else if (t.colors) {
         args.colors = colorsFor(g, t.colors);
@@ -173,10 +171,9 @@
           var cols = c.colors;
           r.gradient = Gr.fromRgbaStops(cols.map(function (col, i) { return { pos: cols.length === 1 ? 0 : i / (cols.length - 1), color: col.slice(0, 3), alpha: col[3] }; }));
           if (c.target === 'fourcolor') r.note = '4-Color Gradient is two-dimensional: its four colors were saved left to right in point order.';
-        } else if (target(c.target) && target(c.target).unsupported) {
+        } else if (c.target === 'progradient') {
           if (projectError) throw new Error(projectError);
-          r.unsupported = true;
-          r.error = 'Gradia can’t read ' + target(c.target).label + ' yet. Click Save diagnostic and send the file to Gradia support.';
+          r.gradient = PG.readBlocks(AEP.rawBlocks(bytes, c.layerId, c.path));
         } else {
           if (projectError) throw new Error(projectError);
           var res = AEP.readGradient(bytes, c.layerId, c.path);
@@ -207,7 +204,7 @@
     }
     if (!scan.candidates.length) {
       G.ui.alert('No gradient found',
-        'Gradia found no gradient on the selected layers. It can save gradients from:<ul><li>Colorama, Gradient Ramp and 4-Color Gradient</li>' +
+        'Gradia found no gradient on the selected layers. It can save gradients from:<ul><li>Colorama, proGradient, Gradient Ramp and 4-Color Gradient</li>' +
         '<li>Shape layer Gradient Fill and Gradient Stroke</li><li>Layer Styles: Gradient Overlay, and Outer or Inner Glow set to Gradient</li></ul>');
       G.ui.status('');
       return;
@@ -246,18 +243,18 @@
     G.ui.status('Reading the selected layer…');
     var info = await G.host.call('inspect');
     if (!info.ok) return G.ui.status(info.error, 'error');
-    var nFx = info.layers.reduce(function (n, l) { return n + l.effects.length; }, 0);
-    if (!nFx) { G.ui.status(''); return G.ui.alert('No effects found', 'The selected layer has no effects. Add the effect you want supported, select the layer, then try again.'); }
+    var nFx = info.layers.reduce(function (n, l) { return n + l.effects.length + (l.layerStyles ? 1 : 0); }, 0);
+    if (!nFx) { G.ui.status(''); return G.ui.alert('No effects found', 'The selected layer has no effects or Layer Styles. Add the one you want help with, select the layer, then try again.'); }
     var pb = await projectBytes(info), note = null;
     if (!pb) return G.ui.status('');
     if (pb.error) note = pb.error;
     var ping = await G.host.call('ping');
     var doc = {
       gradiaDiagnostic: 2, gradiaVersion: G.VERSION, aeVersion: ping.ok ? ping.aeVersion : null, os: ping.ok ? ping.os : null,
-      note: 'Effect settings from the selected layers. No layer, comp or project names are included.' + (note ? ' Raw data missing: ' + note : ''),
+      note: 'Effect and Layer Style settings from the selected layers. No layer, comp or project names are included.' + (note ? ' Raw data missing: ' + note : ''),
       layers: info.layers.map(function (l) {
         return {
-          layerType: l.layerType,
+          layerType: l.layerType, bounds: l.bounds, size: l.size, layerStyles: l.layerStyles,
           effects: l.effects.map(function (fx) {
             var raw = [];
             if (pb.bytes) { try { raw = AEP.rawBlocks(pb.bytes, l.layerId, fx.path); } catch (e) { raw = ['error: ' + e.message]; } }
@@ -276,7 +273,7 @@
     catch (e) { return G.ui.alert('Couldn’t save the diagnostic', esc(e.message)); }
     G.ui.status('Saved ' + name + ' to your Desktop', 'ok');
     if (G.child) G.host.reveal(file);
-    return G.ui.alert('Diagnostic saved', 'Saved <b>' + esc(name) + '</b> to your Desktop.<br><br>Send that file to Gradia support. It lists the effect settings on the selected layer and nothing else from your project.');
+    return G.ui.alert('Diagnostic saved', 'Saved <b>' + esc(name) + '</b> to your Desktop.<br><br>Send that file to Gradia support. It lists the effect and Layer Style settings on the selected layer and nothing else from your project.');
   }
 
   // ------------------------------------------------------------ import

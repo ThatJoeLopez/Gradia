@@ -62,3 +62,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+---
+
+## proGradient parameter layout
+
+proGradient is a product of irrealix. `core/ae/data/progradient-sspc.js` holds the effect's parameter table as
+After Effects stores it in an animation preset, so Gradia can write proGradient presets. It contains no plugin code.
+Gradia needs a licensed copy of proGradient installed to apply it.

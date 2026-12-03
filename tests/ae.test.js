@@ -142,3 +142,42 @@ test('apply: patched template project carries the new gradient and opens in AE 2
   var text = Buffer.from(out).toString('latin1');
   assert.ok(text.indexOf('javascript-1.0') > 0 && text.indexOf('ACES') < 0);
 });
+
+// ------------------------------------------------------------ proGradient
+test('proGradient preset holds the colors as JSON and round-trips', () => {
+  const PG = require('../core/ae/progradient');
+  const FFX = require('../core/ae/ffx');
+  const R = require('../core/ae/riff');
+  const g = { name: 'RGB', colorStops: [{ pos: 0, color: [1, 0, 0] }, { pos: 0.5, color: [0, 1, 0] }, { pos: 1, color: [0, 0, 1] }] };
+  const bytes = FFX.progradientPreset(g);
+  const doc = R.parse(bytes);
+  const sspc = R.findAll(doc.root, (c) => c.type === 'sspc')[0].chunk;
+  const json = R.utf8Decode(PG.valueChunk(sspc, 'irrealix proGradient-0004').data);
+  assert.strictEqual(json, '{"keys":[[0.0,{"color":[1.0,0.0,0.0],"type":0}],[0.5,{"color":[0.0,1.0,0.0],"type":0}],[1.0,{"color":[0.0,0.0,1.0],"type":0}]]}');
+  // opaque gradients keep the default (fully opaque) Opacity Ramp
+  const op = PG.decodeOpacity(PG.valueChunk(sspc, 'irrealix proGradient-0017').data);
+  assert.deepStrictEqual(op, [{ pos: 0, alpha: 1 }, { pos: 1, alpha: 1 }]);
+  // the path in the preset names the effect
+  assert.ok(R.findAll(doc.root, (c) => c.id === 'tdmn' && R.cstr(c.data) === 'irrealix proGradient').length === 1);
+});
+
+test('proGradient reads colors and opacity from AE-saved blocks', () => {
+  const PG = require('../core/ae/progradient');
+  // blocks as saved by AE 2026 / proGradient 1.4.2 (distance ramp, gradient, opacity ramp)
+  const b64 = ['AAAAAAMAAAAEAAAAAAAAAAAAgD+PwvU9FK4HP2Zm5j6PwvU9AACAPwAAAAA=',
+    'eyJrZXlzIjpbWzAuMCx7ImNvbG9yIjpbMS4wLDAuMCwwLjBdLCJ0eXBlIjowfV0sWzAuNDg2OTg4ODQyNDg3MzM1Mix7ImNvbG9yIjpbMC4wLDEuMCwwLjBdLCJ0eXBlIjoxfV0sWzEuMCx7ImNvbG9yIjpbMC4wLDAuMCwxMC40NDYxNjY5OTIxODc1XSwidHlwZSI6MH1dXX0=',
+    'AAAAAAAAAAADAAAAAAAAAAAAAADox/Q+AAACPwAAgD8AAIA/'];
+  const g = PG.readBlocks(b64.map((s) => new Uint8Array(Buffer.from(s, 'base64'))));
+  assert.strictEqual(g.colorStops.length, 3);
+  assert.deepStrictEqual(g.colorStops[0].color, [1, 0, 0]);
+  assert.deepStrictEqual(g.colorStops[2].color, [0, 0, 1]);      // HDR values are clamped
+  assert.strictEqual(g.alphaStops.length, 3);
+  assert.strictEqual(g.alphaStops[0].alpha, 0);
+  assert.strictEqual(g.alphaStops[2].alpha, 1);
+});
+
+test('proGradient opacity ramp encodes gradients with transparency', () => {
+  const PG = require('../core/ae/progradient');
+  const enc = PG.encodeOpacity([{ pos: 0, alpha: 1 }, { pos: 1, alpha: 0.25 }]);
+  assert.deepStrictEqual(PG.decodeOpacity(enc), [{ pos: 0, alpha: 1 }, { pos: 1, alpha: 0.25 }]);
+});

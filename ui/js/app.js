@@ -1,6 +1,6 @@
 /**
- * Panel wiring: library sources, the grid with folder sections, the hideable sidebar (folders, favorites,
- * recents, tags), search and sort, context menus, dialogs, settings and team-folder polling.
+ * Panel wiring: library sources, the grid with folder sections, the Show menu (all, favorites, recents, one
+ * library), search and sort, context menus, dialogs, settings and team-folder polling.
  */
 (function (G) {
   'use strict';
@@ -262,96 +262,39 @@
     var list = filtered(), sec = sectioned(list);
     items = sec.items; shownCount = list.length;
     grid.setItems(items, opts.keepScroll, sec.sections);
-    renderSidebar();
+    renderShow();
     var total = lib.entries().length;
     $('count').textContent = list.length === total ? plural(total, 'gradient') : list.length.toLocaleString() + ' of ' + plural(total, 'gradient');
     var empty = $('empty');
     if (!list.length) {
       empty.innerHTML = !total
         ? 'No gradients yet.<br>Click <b>＋</b> to make one, <b>Save from layer</b> to grab one from After Effects, or <b>⋯ › Import</b> to bring in CSS, SVG, .grd or .gradia files.'
-        : query || tagFilter ? 'Nothing matches “' + esc(query || 'tag:' + tagFilter) + '”.' : view.type === 'favorites' ? 'No favorites yet. Right-click a gradient and choose Add to Favorites, or press F.' : view.type === 'recents' ? 'Gradients you apply show up here.' : 'This folder is empty.';
+        : query || tagFilter ? 'Nothing matches “' + esc(query || 'tag:' + tagFilter) + '”.' : view.type === 'favorites' ? 'No favorites yet. Right-click a gradient and choose Add to Favorites, or press F.' : view.type === 'recents' ? 'Gradients you apply show up here.' : 'Nothing here yet.';
       empty.classList.remove('hidden');
     } else empty.classList.add('hidden');
   }
 
-  function navItem(label, count, active, onclick, opts) {
-    opts = opts || {};
-    var d = document.createElement('div');
-    d.className = 'nav-item' + (active ? ' on' : '');
-    if (opts.depth) d.style.paddingLeft = (8 + opts.depth * 12) + 'px';
-    var l = document.createElement('span'); l.textContent = label; l.style.overflow = 'hidden'; l.style.textOverflow = 'ellipsis';
-    d.appendChild(l);
-    if (count != null) { var n = document.createElement('span'); n.className = 'n'; n.textContent = count; d.appendChild(n); }
-    d.title = opts.title || label;
-    d.onclick = onclick;
-    if (opts.drop) {
-      d.addEventListener('dragover', function (e) { if (e.dataTransfer.types.indexOf('application/x-gradia-keys') >= 0) { e.preventDefault(); d.classList.add('drop'); } });
-      d.addEventListener('dragleave', function () { d.classList.remove('drop'); });
-      d.addEventListener('drop', function (e) {
-        e.preventDefault(); d.classList.remove('drop');
-        var keys = JSON.parse(e.dataTransfer.getData('application/x-gradia-keys') || '[]');
-        moveKeys(keys, opts.drop.sourceId, opts.drop.folder);
-      });
-    }
-    if (opts.context) d.addEventListener('contextmenu', function (e) { e.preventDefault(); opts.context(e); });
-    return d;
-  }
+  function setView(v) { view = v; tagFilter = null; render(); }
 
-  function setView(v) { view = v; tagFilter = v.type === 'tag' ? v.tag : null; if (v.type === 'tag') view = { type: 'all' }; render(); }
-
-  function renderSidebar() {
-    var sb = $('sidebar'), scroll = sb.scrollTop;
-    sb.innerHTML = '';
-    var all = lib.entries(), st = lib.state();
-    var isV = function (t) { return view.type === t && !tagFilter; };
-    sb.appendChild(navItem('All gradients', all.length, isV('all'), function () { setView({ type: 'all' }); }));
-    sb.appendChild(navItem('Favorites', all.filter(function (e) { return st.favorites[e.key]; }).length, isV('favorites'), function () { setView({ type: 'favorites' }); }));
-    sb.appendChild(navItem('Recently used', all.filter(function (e) { return st.recents.indexOf(e.key) >= 0; }).length, isV('recents'), function () { setView({ type: 'recents' }); }));
-
+  /** The Show menu: everything, favorites, recents, or one library. */
+  function renderShow() {
+    var sel = $('show'), opts = [['all', 'All'], ['favorites', 'Favorites'], ['recents', 'Recently used']];
     lib.sources().forEach(function (s) {
-      var head = document.createElement('div');
-      head.className = 'nav-head';
-      head.innerHTML = '<span>' + esc(s.label) + '</span>' + (s.shared ? '<span class="badge" title="' + esc(s.dir) + '">shared</span>' : '');
-      if (s.writable) {
-        var add = document.createElement('span');
-        add.className = 'add'; add.textContent = '＋'; add.title = 'New folder in ' + s.label;
-        add.onclick = function () { newFolder(s.id, view.type === 'folder' && view.sourceId === s.id ? view.folder : ''); };
-        head.appendChild(add);
-      }
-      sb.appendChild(head);
-      var mine = all.filter(function (e) { return e.sourceId === s.id; });
-      var problems = lib.problems().filter(function (p) { return p.source === s.id && !p.file; });
-      if (problems.length) {
-        var w = document.createElement('div');
-        w.className = 'nav-item warn'; w.textContent = '⚠ Can’t reach this folder'; w.title = problems[0].reason;
-        sb.appendChild(w);
-      }
-      sb.appendChild(navItem('Everything', mine.length, view.type === 'folder' && view.sourceId === s.id && !view.folder && !tagFilter,
-        function () { setView({ type: 'folder', sourceId: s.id, folder: '' }); }, { drop: { sourceId: s.id, folder: '' } }));
-      lib.folders(s.id).forEach(function (f) {
-        var parts = f.split('/');
-        var n = mine.filter(function (e) { return inFolder(e, f); }).length;
-        sb.appendChild(navItem(parts[parts.length - 1], n, view.type === 'folder' && view.sourceId === s.id && view.folder === f && !tagFilter,
-          function () { setView({ type: 'folder', sourceId: s.id, folder: f }); },
-          { depth: parts.length, title: s.label + ' › ' + parts.join(' › '), drop: { sourceId: s.id, folder: f }, context: s.writable ? function (e) { folderMenu(s, f, e); } : null }));
-      });
+      var down = lib.problems().some(function (p) { return p.source === s.id && !p.file; });
+      opts.push(['src:' + s.id, s.label + (down ? ' (can’t reach)' : '')]);
     });
-
-    var counts = {};
-    all.forEach(function (e) { e.preset.tags.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; }); });
-    var tags = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); }).slice(0, 40);
-    if (tags.length) {
-      var th = document.createElement('div'); th.className = 'nav-head'; th.textContent = 'Tags'; sb.appendChild(th);
-      var cloud = document.createElement('div'); cloud.className = 'tagcloud';
-      tags.forEach(function (t) {
-        var x = document.createElement('span');
-        x.className = 'tag' + (tagFilter === t ? ' on' : ''); x.textContent = t; x.title = counts[t] + ' gradients';
-        x.onclick = function () { if (tagFilter === t) { tagFilter = null; render(); } else setView({ type: 'tag', tag: t }); };
-        cloud.appendChild(x);
-      });
-      sb.appendChild(cloud);
+    var cur = view.type === 'folder' ? 'src:' + view.sourceId : view.type;
+    var sig = opts.map(function (o) { return o.join('='); }).join('|');
+    if (sel.dataset.sig !== sig) {
+      sel.innerHTML = '';
+      opts.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op); });
+      sel.dataset.sig = sig;
     }
-    sb.scrollTop = scroll;
+    sel.value = cur;
+  }
+  function pickShow(v) {
+    if (v.indexOf('src:') === 0) setView({ type: 'folder', sourceId: v.slice(4), folder: '' });
+    else setView({ type: v });
   }
 
   // ================================================================ library operations
@@ -390,15 +333,8 @@
     name = name.replace(/[\\/]+/g, '-');
     var cat = parent ? parent + '/' + name : name;
     await run('Couldn’t create the folder', function () { return lib.createFolder(sourceId, cat); });
-    setView({ type: 'folder', sourceId: sourceId, folder: cat });
-  }
-
-  function folderMenu(s, f, e) {
-    ui.menu([
-      { label: 'New subfolder…', act: function () { newFolder(s.id, f); } },
-      { label: 'Export this folder…', act: function () { exportDialog(lib.entries().filter(function (x) { return x.sourceId === s.id && inFolder(x, f); }), f.split('/').pop()); } },
-      { label: 'Show in ' + (G.platform === 'win32' ? 'Explorer' : 'Finder'), act: function () { G.host.reveal(G.path.join.apply(G.path, [s.dir].concat(f.split('/')))); } }
-    ], e.clientX, e.clientY);
+    setView({ type: 'folder', sourceId: sourceId, folder: '' });
+    ui.status('Created “' + cat.split('/').join(' › ') + '”. Use Move to folder… on a gradient to put it there.', 'ok');
   }
 
   async function renameKey(key) {
@@ -573,11 +509,6 @@
         var m = document.createElement('div'); m.style.flex = '1';
         m.innerHTML = '<b>' + esc(r.cand.layerName + ' › ' + r.cand.label) + '</b><div class="meta err">' + esc(r.error) + '</div>';
         row.appendChild(m);
-        if (r.unsupported) {
-          var b = document.createElement('button'); b.textContent = 'Save diagnostic';
-          b.onclick = function () { G.actions.saveDiagnostic(); };
-          row.appendChild(b);
-        }
       }
       list.appendChild(row);
     });
@@ -655,7 +586,6 @@
         if (sure !== 'reset') return;
         s.reset();
         syncControls();
-        $('sidebar').classList.add('collapsed');
         ui.status('Settings reset', 'ok');
         return reconfigure();
       }
@@ -684,48 +614,31 @@
       { label: 'New folder…', act: function () { newFolder('personal', view.type === 'folder' && view.sourceId === 'personal' ? view.folder : ''); } },
       { label: 'Open library folder', act: function () { G.host.reveal(G.settings.libraryDir()); }, disabled: !G.child },
       '-',
-      { label: 'Save diagnostic', act: function () { G.actions.saveDiagnostic().catch(function (e) { ui.alert('Couldn’t save the diagnostic', esc(e.message)); }); }, hint: 'For effects Gradia can’t read yet, like proGradient. Select the layer first.' },
+      { label: 'Save diagnostic', act: function () { G.actions.saveDiagnostic().catch(function (e) { ui.alert('Couldn’t save the diagnostic', esc(e.message)); }); }, hint: 'Saves the effect and Layer Style settings of the selected layer, for support. Select the layer first.' },
       { label: 'Settings…', act: settingsDialog },
       { label: 'About Gradia', act: aboutDialog }
     ], r.right - 190, r.bottom + 4);
   }
 
   // ================================================================ header controls
-  var lastSub = {};   // group -> target id last used in that group
-
   function renderTargets() {
-    var s = G.settings, cur = G.actions.target(s.get('target')) || G.actions.target('colorama'), groups = [], subs = [];
-    lastSub[cur.group] = cur.id;
-    G.actions.TARGETS.forEach(function (t) {
-      if (groups.indexOf(t.group) < 0) groups.push(t.group);
-      if (t.group === cur.group && t.sub) subs.push(t);
-    });
-    var box = $('targets'); box.innerHTML = '';
-    groups.forEach(function (g) {
-      var first = G.actions.TARGETS.filter(function (t) { return t.group === g; })[0];
-      var b = document.createElement('button');
-      b.textContent = g;
-      b.className = 'pill' + (g === cur.group ? ' on' : '') + (first.unsupported ? ' soon' : '');
-      if (first.unsupported) b.title = 'Not supported yet. Select a layer with ' + g + ' and use ⋯ › Save diagnostic to help add it.';
-      b.onclick = function () { pickTarget(lastSub[g] || first.id); };
-      box.appendChild(b);
-    });
-    var sb = $('subtargets'); sb.innerHTML = '';
-    sb.classList.toggle('hidden', !subs.length);
-    subs.forEach(function (t) {
-      var b = document.createElement('button');
-      b.textContent = t.sub; b.className = 'pill small' + (t.id === cur.id ? ' on' : '');
-      b.onclick = function () { pickTarget(t.id); };
-      sb.appendChild(b);
-    });
+    var sel = $('target'), cur = G.settings.get('target');
+    if (!sel.options.length) {
+      var groups = {};
+      G.actions.TARGETS.forEach(function (t) {
+        var g = groups[t.group];
+        if (!g) { g = groups[t.group] = document.createElement('optgroup'); g.label = t.group; sel.appendChild(g); }
+        var o = document.createElement('option'); o.value = t.id; o.textContent = t.label; g.appendChild(o);
+      });
+    }
+    if (!G.actions.target(cur)) { cur = 'colorama'; G.settings.set('target', cur); }   // e.g. Color Shift, removed in 1.0.2
+    sel.value = cur;
   }
 
   function pickTarget(id) {
     G.settings.set('target', id);
     renderTargets();
-    var t = G.actions.target(id);
-    if (t.unsupported) ui.status(t.label + ' isn’t supported yet. Use ⋯ › Save diagnostic to help add it.', 'warn');
-    else ui.status('');
+    ui.status('');
   }
 
   /** Bring every header control in line with the current settings (also used after Reset). */
@@ -736,7 +649,6 @@
     $('thumbmode').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === s.get('thumbMode')); });
     $('sort').value = s.get('sort');
     $('size').value = s.get('thumbSize');
-    $('btn-side').classList.toggle('on', !!s.get('sidebar'));
     grid.setLook(s.get('thumbSize'), s.get('thumbMode'));
   }
 
@@ -760,15 +672,11 @@
       G.editor.open(Gr.create({ name: 'New gradient', category: cat, colorStops: [{ pos: 0, color: [0.08, 0.1, 0.35] }, { pos: 0.5, color: [0.85, 0.25, 0.45] }, { pos: 1, color: [1, 0.8, 0.35] }] }), { selectName: true });
     };
     $('btn-menu').onclick = mainMenu;
-    $('btn-side').onclick = function () {
-      var on = !s.get('sidebar');
-      s.set('sidebar', on);
-      $('sidebar').classList.toggle('collapsed', !on);
-      syncControls();
-    };
+    $('target').onchange = function () { pickTarget($('target').value); };
+    $('show').onchange = function () { pickShow($('show').value); };
     $('btn-view').onclick = function () { toggleViewPop(); };
     document.addEventListener('mousedown', function (e) {
-      if (!$('viewpop').contains(e.target) && e.target !== $('btn-view')) toggleViewPop(false);
+      if (!$('viewpop').contains(e.target) && !$('btn-view').contains(e.target)) toggleViewPop(false);
     });
     var search = $('search'), t = null;
     search.oninput = function () { clearTimeout(t); t = setTimeout(function () { query = search.value; render(); }, 120); };
@@ -874,7 +782,6 @@
       onToggleSection: toggleSection
     });
     initHeader();
-    $('sidebar').classList.toggle('collapsed', !G.settings.get('sidebar'));
     syncControls();
     loadStarter();
     try { await initLibrary(); }
@@ -900,7 +807,7 @@
       if (o.reveal) {
         var e = lib.get(o.reveal);
         var visible = e && filtered().some(function (it) { return it.key === o.reveal; });
-        if (e && !visible) { view = { type: 'folder', sourceId: e.sourceId, folder: e.preset.category || '' }; tagFilter = null; query = ''; $('search').value = ''; }
+        if (e && !visible) { view = { type: 'folder', sourceId: e.sourceId, folder: '' }; tagFilter = null; query = ''; $('search').value = ''; }
       }
       render({ keepScroll: true });
       if (o.reveal && grid.revealKey(o.reveal) && !G.editor.isOpen()) $('gridwrap').focus({ preventScroll: true });

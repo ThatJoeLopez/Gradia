@@ -6,16 +6,19 @@
  * Nothing fails silently: per-layer problems are listed in `skipped` with a reason.
  *
  * How gradients reach After Effects (see docs/2026-12-03-gradia-feasibility.md):
- *   Colorama      : the panel writes a Colorama preset (.ffx) with the palette; applyPreset adds it. To replace
- *                   the gradient on an existing Colorama, every other setting (values, keyframes, expressions,
- *                   name, on/off, stack position) is copied onto the new instance, then the old one is removed.
+ *   Colorama, proGradient : the panel writes a preset (.ffx) holding the gradient; applyPreset adds it. To replace
+ *                   the gradient on an existing one, every other setting (values, keyframes, expressions, name,
+ *                   on/off, stack position) is copied onto the new instance, then the old one is removed.
+ *                   Colorama recolors by brightness, so on a flat solid, shape or text layer Gradia first adds a
+ *                   black-to-white Gradient Ramp across the layer; the gradient then shows in one click.
+ *   New gradients are fitted to the layer's content (sourceRectAtTime), not the comp.
  *   Shape / Layer Style gradients : scripting cannot write them. The panel writes a tiny AE project whose shape
  *                   gradient holds the colors; it is imported, its Colors property is copied and pasted onto the
  *                   target property (keeping all other settings), and the imported items are removed.
  *   Gradient Ramp / 4-Color Gradient : plain scripting (setValue).
  */
 (function (global) {
-    if (global.GradiaHost && global.GradiaHost.__version === 2) return;
+    if (global.GradiaHost && global.GradiaHost.__version === 3) return;
 
     // ------------------------------------------------------------------ JSON (ExtendScript has none)
     var ESC_RE = new RegExp('[\\\\"\\u0000-\\u001f\\u2028\\u2029]', 'g');
@@ -54,6 +57,7 @@
     // ------------------------------------------------------------------ helpers
     var MATCH = {
         colorama: 'APC Colorama',
+        progradient: 'irrealix proGradient',
         ramp: 'ADBE Ramp',
         fourColor: 'ADBE 4ColorGradient',
         gfill: 'ADBE Vector Graphic - G-Fill',
@@ -63,18 +67,18 @@
         vgroup: 'ADBE Vector Group',
         vcontents: 'ADBE Vectors Group',
         styles: 'ADBE Layer Styles',
-        effects: 'ADBE Effect Parade'
+        effects: 'ADBE Effect Parade',
+        gradStart: 'ADBE Vector Grad Start Pt',
+        gradEnd: 'ADBE Vector Grad End Pt',
+        vtransform: 'ADBE Vector Transform Group'
     };
+    // effects that already give Colorama something to recolor
+    var RAMP_LIKE = { 'ADBE Ramp': 1, 'ADBE 4ColorGradient': 1, 'irrealix proGradient': 1, 'APC Colorama': 1 };
     var STYLE = {
         'style-overlay': { group: 'gradientFill/enabled', prop: 'gradientFill/gradient', label: 'Gradient Overlay', menu: 'Gradient Overlay' },
         'style-outerglow': { group: 'outerGlow/enabled', prop: 'outerGlow/gradient', choice: 'outerGlow/AEColorChoice', label: 'Outer Glow', menu: 'Outer Glow' },
         'style-innerglow': { group: 'innerGlow/enabled', prop: 'innerGlow/gradient', choice: 'innerGlow/AEColorChoice', label: 'Inner Glow', menu: 'Inner Glow' }
     };
-    // display-name patterns for third-party gradient effects (their match names vary by version)
-    var THIRD_PARTY = [
-        { id: 'colorshift', label: 'Color Shift', re: /color\s*shift/i },
-        { id: 'progradient', label: 'proGradient', re: /pro\s*gradient/i }
-    ];
 
     function aeVersion() { return parseFloat(app.version); }
 
@@ -152,6 +156,27 @@
 
     function rgba(c) { return [c[0], c[1], c[2], c.length > 3 ? c[3] : 1]; }
 
+    // ------------------------------------------------------------------ layer bounds
+    /** The layer's visible content in layer space: {left, top, width, height}, or null. */
+    function contentRect(layer, time) {
+        try {
+            var r = layer.sourceRectAtTime(time, false);
+            if (r && r.width > 0 && r.height > 0) return r;
+        } catch (e) { }
+        try { if (layer.width > 0) return { left: 0, top: 0, width: layer.width, height: layer.height }; } catch (e2) { }
+        return null;
+    }
+    /** Left-middle to right-middle of a rect. */
+    function across(r) { return [[r.left, r.top + r.height / 2], [r.left + r.width, r.top + r.height / 2]]; }
+    function settable(p) {
+        try { return p && p.numKeys === 0 && !(p.expressionEnabled && p.expression); } catch (e) { return false; }
+    }
+    function setPoints(group, startMatch, endMatch, pts) {
+        var a = findDeep(group, startMatch), b = findDeep(group, endMatch);
+        if (settable(a) && settable(b)) { a.setValue(pts[0]); b.setValue(pts[1]); return true; }
+        return false;
+    }
+
     function fileOf(path) { var f = new File(path); if (!f.exists) throw new Error('Gradia temp file missing: ' + path); return f; }
 
     // ------------------------------------------------------------------ effect snapshot / restore (Colorama replace)
@@ -220,30 +245,59 @@
         return chosen.length ? chosen : (all.length ? [all[0]] : []);
     }
 
-    function applyColorama(comp, layer, args, report) {
+    var PRESET_EFFECTS = {
+        colorama: { match: MATCH.colorama, label: 'Colorama', skip: { 'APC Colorama-0012': 1, 'APC Colorama-0010': 1 } },
+        progradient: { match: MATCH.progradient, label: 'proGradient', skip: {} }
+    };
+
+    /** Flat layers (solids, shapes, text) have one brightness, so Colorama alone turns them one color. */
+    function isFlat(layer) {
+        if (layer instanceof ShapeLayer || layer instanceof TextLayer) return true;
+        try { return layer.source && layer.source.mainSource instanceof SolidSource; } catch (e) { return false; }
+    }
+    function hasRampLike(layer) {
+        var parade = layer.property(MATCH.effects);
+        if (parade) for (var i = 1; i <= parade.numProperties; i++) if (RAMP_LIKE[parade.property(i).matchName]) return true;
+        return false;
+    }
+    /** A black-to-white Gradient Ramp across the layer's content, so Colorama has light and dark to work with. */
+    function addBrightnessRamp(comp, layer) {
+        var fx = layer.property(MATCH.effects).addProperty(MATCH.ramp);
+        findDeep(fx, 'ADBE Ramp-0002').setValue([0, 0, 0, 1]);
+        findDeep(fx, 'ADBE Ramp-0004').setValue([1, 1, 1, 1]);
+        var r = contentRect(layer, comp.time);
+        if (r) setPoints(fx, 'ADBE Ramp-0001', 'ADBE Ramp-0003', across(r));
+    }
+
+    function applyPresetEffect(comp, layer, args, report) {
+        var def = PRESET_EFFECTS[args.target];
         var preset = fileOf(args.ffxPath);
-        var existing = args.mode === 'add' ? [] : findTargetEffects(layer, MATCH.colorama, true);
+        var existing = args.mode === 'add' ? [] : findTargetEffects(layer, def.match, true);
         if (!existing.length) {
+            var ramp = def.match === MATCH.colorama && isFlat(layer) && !hasRampLike(layer);
+            if (ramp) addBrightnessRamp(comp, layer);
             deselectAll(comp); layer.selected = true;
             layer.applyPreset(preset);
             var parade = layer.property(MATCH.effects);
-            if (!parade || !parade.numProperties || parade.property(parade.numProperties).matchName !== MATCH.colorama) {
-                throw new Error('After Effects refused the Colorama preset');
+            if (!parade || !parade.numProperties || parade.property(parade.numProperties).matchName !== def.match) {
+                throw new Error(def.match === MATCH.progradient ? 'proGradient isn\u2019t installed, or After Effects refused its preset' : 'After Effects refused the ' + def.label + ' preset');
             }
-            if (args.effectName) parade.property(parade.numProperties).name = args.effectName;
-            report.applied.push({ layer: layer.name, action: 'added Colorama' });
+            var added = parade.property(parade.numProperties);
+            if (args.effectName) added.name = args.effectName;
+            if (def.match === MATCH.progradient) fitProGradient(comp, layer, added);
+            report.applied.push({ layer: layer.name, action: ramp ? 'added Gradient Ramp and Colorama' : 'added ' + def.label });
             return;
         }
-        // replace the gradient on each targeted Colorama, keeping everything else
+        // replace the gradient on each targeted effect, keeping everything else
         for (var e = existing.length - 1; e >= 0; e--) {
             var old = existing[e];
             var oldIndex = old.propertyIndex, oldName = old.name, oldEnabled = old.enabled;
-            var snaps = snapshotProps(old, { 'APC Colorama-0012': 1, 'APC Colorama-0010': 1 }, []);
+            var snaps = snapshotProps(old, def.skip, []);
             deselectAll(comp); layer.selected = true;
             layer.applyPreset(preset);
             var par = layer.property(MATCH.effects);
             var fresh = par.property(par.numProperties);
-            if (fresh.matchName !== MATCH.colorama) throw new Error('After Effects refused the Colorama preset');
+            if (fresh.matchName !== def.match) throw new Error('After Effects refused the ' + def.label + ' preset');
             var problems = [];
             restoreProps(fresh, snaps, problems);
             par.property(oldIndex).remove();
@@ -255,6 +309,14 @@
             report.applied.push({ layer: layer.name, action: 'replaced the gradient on "' + oldName + '"' });
             if (problems.length) report.warnings.push(layer.name + ': some settings could not be carried over (' + problems.join('; ') + ')');
         }
+    }
+
+    /** New proGradient: plain RGB blending (Gradia already baked the gradient) and Start/End across the layer. */
+    function fitProGradient(comp, layer, fx) {
+        try { var cs = findDeep(fx, 'irrealix proGradient-0052'); if (settable(cs)) cs.setValue(1); } catch (e) { }
+        try { var dm = findDeep(fx, 'irrealix proGradient-0023'); if (settable(dm)) dm.setValue(1); } catch (e2) { }
+        var r = contentRect(layer, comp.time);
+        if (r) try { setPoints(fx, 'irrealix proGradient-0024', 'irrealix proGradient-0025', across(r)); } catch (e3) { }
     }
 
     // ------------------------------------------------------------------ native gradients via template project
@@ -298,14 +360,78 @@
             }
         })(root);
         if (mode !== 'add') {
-            if (inSelection.length) return { props: inSelection, added: 0 };
-            if (found.length && !selGroups.length) return { props: [found[0]], added: 0 };
+            if (inSelection.length) return { props: inSelection, added: 0, fit: inSelection };
+            if (found.length && !selGroups.length) return { props: [found[0]], added: 0, fit: [found[0]] };
         }
         // add a new gradient fill/stroke: inside the selected group, else at the root of Contents
         var parent = selGroups.length ? selGroups[0].property(MATCH.vcontents) : root;
         var created = parent.addProperty(want);
         if (!created) throw new Error('Couldn\u2019t add a ' + (kind === 'shape-stroke' ? 'Gradient Stroke' : 'Gradient Fill'));
-        return { props: [created.property(MATCH.gradColors)], added: 1 };
+        return { props: [created.property(MATCH.gradColors)], added: 1, fit: [created], fresh: true };
+    }
+
+    /**
+     * Put a shape gradient's start and end points across the shape it paints, in the coordinates of the group
+     * that holds it. Existing gradients are only fitted while their points are still at the default (0,0)-(100,0),
+     * so points someone set by hand are kept.
+     */
+    function fitShapeGradient(comp, layer, g, fresh) {
+        var s = g.property(MATCH.gradStart), e = g.property(MATCH.gradEnd);
+        if (!settable(s) || !settable(e)) return;
+        if (!fresh) {
+            var a = s.value, b = e.value;
+            if (!(a[0] === 0 && a[1] === 0 && b[0] === 100 && b[1] === 0)) return;
+        }
+        // groups from the layer down to the one holding this fill/stroke
+        var chain = [], up = g.parentProperty;
+        while (up && up.matchName !== MATCH.root) { if (up.matchName === MATCH.vgroup) chain.unshift(up); up = up.parentProperty; }
+        // measure only the top-level group that holds it: hide its siblings for a moment
+        var root = layer.property(MATCH.root), hidden = [];
+        if (chain.length) {
+            for (var i = 1; i <= root.numProperties; i++) {
+                var sib = root.property(i);
+                if (sib.matchName === MATCH.vgroup && sib.propertyIndex !== chain[0].propertyIndex) {
+                    try { if (sib.enabled) { sib.enabled = false; hidden.push(sib.propertyIndex); } } catch (x) { }
+                }
+            }
+        }
+        var r;
+        try { r = contentRect(layer, comp.time); }
+        finally { for (var h = 0; h < hidden.length; h++) try { root.property(hidden[h]).enabled = true; } catch (x2) { } }
+        if (!r) return;
+        var pts = across(r);
+        // layer space -> the group's own space (position, anchor and scale; rotation is ignored)
+        for (var c = 0; c < chain.length; c++) {
+            var tr = chain[c].property(MATCH.vtransform);
+            if (!tr) continue;
+            var pos = tr.property('ADBE Vector Position').value, anc = tr.property('ADBE Vector Anchor').value, sc = tr.property('ADBE Vector Scale').value;
+            for (var k = 0; k < 2; k++) {
+                pts[k] = [anc[0] + (pts[k][0] - pos[0]) * 100 / (sc[0] || 100), anc[1] + (pts[k][1] - pos[1]) * 100 / (sc[1] || 100)];
+            }
+        }
+        s.setValue(pts[0]); e.setValue(pts[1]);
+    }
+
+    /**
+     * Gradient Overlay on a shape layer: the layer is as big as the comp, so "Align with Layer" spans the comp.
+     * Scale and offset the overlay so it spans the shape. Only while scale and offset are still at their defaults.
+     */
+    function fitOverlay(comp, layer, group) {
+        if (!(layer instanceof ShapeLayer)) return;
+        var sc = group.property('gradientFill/scale'), off = group.property('gradientFill/offset');
+        var ang = group.property('gradientFill/angle'), align = group.property('gradientFill/align');
+        if (!settable(sc) || !settable(off)) return;
+        if (Math.abs(sc.value - 100) > 0.01) return;
+        var ov = off.value;
+        if (ov && (ov[0] !== 0 || ov[1] !== 0)) return;
+        var r = contentRect(layer, comp.time);
+        if (!r) return;
+        try { if (align && settable(align)) align.setValue(1); } catch (e) { }
+        var t = (ang ? ang.value : 90) * Math.PI / 180;
+        var ext = function (w, h) { return Math.abs(w * Math.cos(t)) + Math.abs(h * Math.sin(t)); };
+        var full = ext(layer.width, layer.height);
+        if (full > 0) sc.setValue(Math.max(10, Math.min(150, 100 * ext(r.width, r.height) / full)));
+        off.setValue([r.left + r.width / 2 - layer.width / 2, r.top + r.height / 2 - layer.height / 2]);
     }
     function isInSelected(p) {
         var x = p.parentProperty;
@@ -340,7 +466,7 @@
         }
         var prop = group.property(def.prop);
         if (!prop) throw new Error(def.label + ' has no gradient on this layer');
-        return { props: [prop], added: active ? 0 : 1 };
+        return { props: [prop], added: active ? 0 : 1, overlay: kind === 'style-overlay' ? group : null };
     }
 
     function applyNative(comp, layers, args, report) {
@@ -357,6 +483,12 @@
                         if (!(layer instanceof AVLayer)) { report.skipped.push({ layer: layer.name, reason: 'cameras and lights have no Layer Styles' }); continue; }
                         t = styleTarget(comp, layer, args.target, args.mode);
                     }
+                    var notes = [];
+                    if (t.fit) for (var f = 0; f < t.fit.length; f++) {
+                        try { fitShapeGradient(comp, layer, t.fit[f], !!t.fresh); } catch (fe) { notes.push('couldn\u2019t fit the gradient to the shape (' + fe.message + ')'); }
+                    }
+                    if (t.overlay) try { fitOverlay(comp, layer, t.overlay); } catch (oe) { notes.push('couldn\u2019t fit the overlay to the shape (' + oe.message + ')'); }
+                    if (notes.length) report.warnings.push(layer.name + ': ' + notes.join('; '));
                     var paths = [];
                     for (var k = 0; k < t.props.length; k++) paths.push(propPath(t.props[k]));
                     for (k = 0; k < paths.length; k++) {
@@ -414,7 +546,7 @@
 
     // ------------------------------------------------------------------ public API
     var API = {};
-    API.__version = 2;
+    API.__version = 3;
 
     API.ping = guarded(function () {
         return ok({ aeVersion: app.version, aeMajor: aeVersion(), os: $.os, language: app.isoLanguage, hasLayerId: aeVersion() >= 22 });
@@ -437,9 +569,6 @@
         if (!comp) return fail('Open a composition and select one or more layers first.', 'NO_COMP');
         var layers = targetLayers(comp);
         if (!layers.length) return fail('Select one or more layers in the timeline first.', 'NO_SELECTION');
-        var tp = null;
-        for (var t = 0; t < THIRD_PARTY.length; t++) if (THIRD_PARTY[t].id === args.target) tp = THIRD_PARTY[t];
-        if (tp) return fail('Gradia can\u2019t write ' + tp.label + ' gradients yet. Use \u22EF \u203A Save diagnostic to help add it.', 'UNSUPPORTED_TARGET');
 
         var report = { applied: [], skipped: [], warnings: [] };
         var usable = [];
@@ -453,9 +582,9 @@
         var sel = rememberSelection(comp);
         app.beginUndoGroup('Gradia: apply ' + (args.presetName || 'gradient'));
         try {
-            if (args.target === 'colorama') {
+            if (PRESET_EFFECTS[args.target]) {
                 for (i = 0; i < usable.length; i++) {
-                    try { applyColorama(comp, usable[i], args, report); }
+                    try { applyPresetEffect(comp, usable[i], args, report); }
                     catch (e) { report.skipped.push({ layer: usable[i].name, reason: e.message }); }
                 }
             } else if (args.target === 'ramp' || args.target === 'fourcolor') {
@@ -509,12 +638,8 @@
                         cands.push({ kind: 'direct', target: 'fourcolor', label: fx.name, path: path,
                             colors: [rgba(findDeep(fx, 'ADBE 4ColorGradient-0002').value), rgba(findDeep(fx, 'ADBE 4ColorGradient-0004').value),
                                 rgba(findDeep(fx, 'ADBE 4ColorGradient-0006').value), rgba(findDeep(fx, 'ADBE 4ColorGradient-0008').value)] });
-                    } else {
-                        for (var t = 0; t < THIRD_PARTY.length; t++) {
-                            if (THIRD_PARTY[t].re.test(fx.matchName) || THIRD_PARTY[t].re.test(fx.name)) {
-                                cands.push({ kind: 'project', target: THIRD_PARTY[t].id, label: fx.name, path: path, effectMatchName: fx.matchName });
-                            }
-                        }
+                    } else if (fx.matchName === MATCH.progradient) {
+                        cands.push({ kind: 'project', target: 'progradient', label: fx.name, path: path });
                     }
                 }
             }
@@ -610,7 +735,13 @@
                     effects.push({ matchName: fx.matchName, path: [{ matchName: MATCH.effects, nth: 0 }, { matchName: fx.matchName, nth: nth }], settings: dumpGroup(fx, 0) });
                 }
             }
-            out.push({ layerId: L.id, layerType: layerKind(L), effects: effects });
+            var entry = { layerId: L.id, layerType: layerKind(L), effects: effects };
+            var st = L.property(MATCH.styles);
+            if (st && st.enabled) entry.layerStyles = dumpGroup(st, 0);
+            var r = contentRect(L, comp.time);
+            if (r) entry.bounds = { left: r.left, top: r.top, width: r.width, height: r.height };
+            try { entry.size = [L.width, L.height]; } catch (e2) { }
+            out.push(entry);
         }
         var proj = app.project.file;
         return ok({ layers: out, desktop: Folder.desktop.fsName, projectPath: proj ? proj.fsName : null, dirty: app.project.dirty });

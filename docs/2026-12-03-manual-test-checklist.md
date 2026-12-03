@@ -15,7 +15,7 @@ Setup: new project, saved once (File › Save As). One comp 1920×1080 containin
 - [ ] ZXP installs with **Install Gradia (Windows).bat** (and with the aescripts ZXP Installer).
 - [ ] Window › Extensions › Gradia opens. The status bar says Ready. Starter categories are listed.
 - [ ] No warning dialogs appear in After Effects when the panel opens.
-- [ ] Resize, dock and undock the panel. At narrow widths the Apply to buttons wrap. Close and reopen After Effects: target, mode, size and folded sections are kept.
+- [ ] Resize, dock and undock the panel. The header stays two rows; below about 460 px wide, Save from layer shrinks to its eyedropper icon. Close and reopen After Effects: target, mode, size and folded sections are kept.
 - [ ] ⋯ › Settings › Reset settings asks first, then restores defaults. Gradients are untouched.
 - [ ] Coming from 1.0.0 with a custom library folder: Gradia offers once to copy those gradients into `Documents\Gradia Library`.
 
@@ -23,30 +23,31 @@ Setup: new project, saved once (File › Save As). One comp 1920×1080 containin
 
 - [ ] Thumbnails render. In **View**, the size slider (32–256) re-renders instantly and Circle/Linear switches the style.
 - [ ] With **Sort: By folder**, gradients are grouped under folder headings. Clicking a heading folds it.
-- [ ] Scrolling Starter (650+ gradients) is smooth.
+- [ ] Starter shows 546 gradients in 7 groups: Earth & Nature, Iridescent & Gems, Metallic, Vivid, Soft, Dark, Colorama Classics. Scrolling is smooth.
+- [ ] A fresh install (or one upgraded from 1.0.1) shows small disks (56 px).
 - [ ] Search by name. `tag:warm` finds tagged gradients. Each sort works (By folder, Name, Recently used, Newest).
-- [ ] ☰ shows and hides the sidebar with Favorites, Recently used, folders and tags.
+- [ ] The Show menu switches between All, Favorites, Recently used, My Library, Starter (and Team when set).
 - [ ] Favorites: press F or use the context menu. Recents fill after applying.
-- [ ] Folders: create, nest, and move by drag and drop and by the Move dialog. Rename (F2), duplicate (Ctrl+D), delete (Del → `.gradia-trash`).
+- [ ] Folders: create (⋯ › New folder), nest, and move with the Move dialog. Rename (F2), duplicate (Ctrl+D), delete (Del → `.gradia-trash`).
 - [ ] Settings › click to apply: single click / double click both behave as chosen.
 
 ## 2. Apply, per target
 
-For each target: select the layer(s), pick the target in **Apply to** (Shape and Layer Style show a second row), double-click a multi-stop gradient with a
+For each target: select the layer(s), pick the target in the **Apply to** menu, double-click a multi-stop gradient with a
 midpoint (e.g. one you edit to have 4 stops and a 30% midpoint). Check the result visually against the thumbnail.
 Then press Ctrl+Z once: the whole apply must undo in one step.
 
 | # | Target | Replace mode | Add new mode | Notes |
 |---|---|---|---|---|
-| 2.1 | **Colorama** | [ ] Existing Colorama gets the new Output Cycle. All other settings, keyframes, expressions, name, on/off and stack position are kept. | [ ] A second Colorama is added | [ ] Works on a solid, a text layer and a shape layer. **[ ] The preset loads in AE 2024.** |
+| 2.1 | **Colorama** | [ ] Existing Colorama gets the new Output Cycle. All other settings, keyframes, expressions, name, on/off and stack position are kept. | [ ] A second Colorama is added | [ ] On a plain solid, text layer and shape layer, one click shows the whole gradient (a black-to-white Gradient Ramp is added above Colorama, spanning the content). [ ] Footage and precomps get no ramp. **[ ] The preset loads in AE 2024.** |
+| 2.1b | **proGradient** | [ ] Colors change; every other setting is kept | [ ] A proGradient is added, Start/End across the layer's content, Color Space RGB | [ ] A gradient with transparency sets the Opacity Ramp. [ ] Without proGradient installed: a clear message. |
 | 2.2 | Gradient Ramp | [ ] Start/End colors change | [ ] New Ramp added | [ ] The note "only holds 2 colors" appears for 3+ stops |
 | 2.3 | 4-Color Gradient | [ ] 4 colors change | [ ] New effect added | [ ] Note appears |
-| 2.4 | **Shape Gradient Fill** | [ ] Colors change. Type, start/end points and opacity are kept. | [ ] A gradient fill is added (in the selected group, or at the top of Contents) | [ ] No imported items are left in the Project panel. [ ] Opacity stops come across. |
+| 2.4 | **Shape Gradient Fill** | [ ] Colors change. Type, start/end points and opacity are kept. | [ ] A gradient fill is added (in the selected group, or at the top of Contents), its start and end points across that shape, not the comp. Try a moved and scaled group. | [ ] No imported items are left in the Project panel. [ ] Opacity stops come across. |
 | 2.5 | **Shape Gradient Stroke** | [ ] as 2.4 | [ ] as 2.4 | |
-| 2.6 | **Layer Style: Gradient Overlay** | [ ] Colors change | [ ] Style added if missing | **[ ] Pasting a shape gradient onto a style gradient works.** |
+| 2.6 | **Layer Style: Gradient Overlay** | [ ] Colors change | [ ] Style added if missing. On a small, off-center shape the overlay spans the shape (scale and offset set). | **[ ] Pasting a shape gradient onto a style gradient works.** |
 | 2.7 | **Layer Style: Outer Glow** | [ ] Colors change and the glow switches to Gradient | [ ] Style added if missing | |
 | 2.8 | **Layer Style: Inner Glow** | [ ] as 2.7 | [ ] as 2.7 | |
-| 2.9 | Color Shift / proGradient | [ ] A clear "isn't supported yet" message pointing to ⋯ › Save diagnostic, and nothing changes | | |
 
 Error handling:
 
@@ -73,8 +74,8 @@ For each one: set up the gradient in After Effects by hand, select the layer (or
 - [ ] A never-saved project: the message "Save your project once".
 - [ ] An animated gradient: the note "first keyframe captured".
 - [ ] Default names are sensible. Gradients land in My Library › Captured. Renaming in the dialog works. "Open in the editor" opens it.
-- [ ] Color Shift / proGradient: a clear message plus **Save diagnostic**, and nothing is saved to the library.
-- [ ] ⋯ › Save diagnostic with a proGradient layer selected: a dated `.json` lands on the Desktop and Explorer opens with it selected. It lists every proGradient setting and no layer or comp names.
+- [ ] proGradient: colors and opacity are captured (save the project first).
+- [ ] ⋯ › Save diagnostic with a layer selected: a dated `.json` lands on the Desktop and Explorer opens with it selected. It lists every effect and Layer Style setting and the content bounds, and no layer or comp names.
 
 ## 4. Editor
 
@@ -97,8 +98,8 @@ For each one: set up the gradient in After Effects by hand, select the layer (or
 
 Use two computers, or two user accounts, sharing one folder.
 
-- [ ] Settings › Team folder. It appears as "Team" (labelled "shared") next to My Library.
+- [ ] Settings › Team folder. "Team" appears in the Show menu.
 - [ ] A gradient added on machine A appears on machine B within ~15 s.
 - [ ] Both edit the same gradient, A saves, then B saves: B gets "(conflict copy)" and A's version is kept.
 - [ ] Both save the same name: both are kept.
-- [ ] Unplug the network drive: "⚠ Can't reach this folder" appears and the panel keeps working.
+- [ ] Unplug the network drive: the Show menu says "Team (can't reach)" and the panel keeps working.
