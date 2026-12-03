@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Development only (never packaged): with PlayerDebugMode on, open http://localhost:8098 in Chrome to debug the panel. -->
+<ExtensionList>
+  <Extension Id="com.gradia.panel.main">
+    <HostList>
+      <Host Name="AEFT" Port="8098"/>
+    </HostList>
+  </Extension>
+</ExtensionList>

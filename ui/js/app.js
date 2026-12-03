@@ -220,10 +220,16 @@
       return gx ? x.light - y.light : x.hue - y.hue;
     };
     else if (sort === 'light') cmp = function (a, b) { return metrics(a.preset).light - metrics(b.preset).light; };
-    else cmp = function (a, b) {
-      return (srcOrder[a.sourceId] - srcOrder[b.sourceId]) ||
-        String(a.preset.category).localeCompare(String(b.preset.category), undefined, { numeric: true, sensitivity: 'base' }) || byName(a, b);
-    };
+    else {
+      // bundled packs keep their own order (category order and order within a category); folders sort by name
+      var pos = {};
+      lib.entries().forEach(function (e, i) { pos[e.key] = i; });
+      cmp = function (a, b) {
+        if (a.sourceId !== b.sourceId) return srcOrder[a.sourceId] - srcOrder[b.sourceId];
+        if (!a.file && !b.file) return pos[a.key] - pos[b.key];
+        return String(a.preset.category).localeCompare(String(b.preset.category), undefined, { numeric: true, sensitivity: 'base' }) || byName(a, b);
+      };
+    }
     list.sort(cmp);
     var showBadge = view.type !== 'folder';
     return list.map(function (e) {
