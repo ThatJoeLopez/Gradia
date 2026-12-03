@@ -97,7 +97,8 @@
     promises: {
       mkdir: later(function (p) { mkdirp(p); }),
       readFile: later(fsSync.readFileSync), writeFile: later(fsSync.writeFileSync), rename: later(fsSync.renameSync),
-      unlink: later(fsSync.unlinkSync), stat: later(fsSync.statSync), readdir: later(fsSync.readdirSync)
+      unlink: later(fsSync.unlinkSync), stat: later(fsSync.statSync), readdir: later(fsSync.readdirSync),
+      copyFile: later(function (a, b) { fsSync.writeFileSync(b, fsSync.readFileSync(a)); })
     }
   });
   G.fs = fs;
@@ -107,7 +108,7 @@
 
   // ------------------------------------------------------------ seed data
   var Gr = G.core('gradient'), gradia = G.core('codecs/gradia');
-  mkdirp('/tmp'); mkdirp('/userdata/Gradia'); mkdirp('/exports'); mkdirp('/projects');
+  mkdirp('/tmp'); mkdirp('/userdata/Gradia'); mkdirp('/exports'); mkdirp('/projects'); mkdirp('/desktop');
   mkdirp('/fixtures/more');
   [['tests/fixtures/grd/kiwi.grd', '/fixtures/kiwi.grd'], ['tests/fixtures/css/sample.css', '/fixtures/sample.css'],
     ['tests/fixtures/svg/inkscape.svg', '/fixtures/more/inkscape.svg']].forEach(function (f) {
@@ -138,7 +139,13 @@
   if (params.get('team')) {
     mkdirp('/team');
     writePreset('/team', Gr.normalize({ name: 'Brand Primary', category: 'Brand', tags: ['brand'], colorStops: [{ pos: 0, color: [0.05, 0.3, 0.9] }, { pos: 1, color: [0.1, 0.9, 0.7] }] }));
-    fsSync.writeFileSync('/userdata/Gradia/settings.json', JSON.stringify({ teamDir: '/team', teamLabel: 'Studio' }));
+    fsSync.writeFileSync('/userdata/Gradia/settings.json', JSON.stringify({ teamDir: '/team' }));
+  }
+
+  if (params.get('legacy')) {   // settings from 1.0.0 with a custom library folder
+    mkdirp('/old library');
+    writePreset('/old library', Gr.normalize({ name: 'Old Favorite', category: 'Mine', colorStops: [{ pos: 0, color: [1, 0.2, 0.5] }, { pos: 1, color: [0.2, 0.2, 1] }] }));
+    fsSync.writeFileSync('/userdata/Gradia/settings.json', JSON.stringify({ libraryDir: '/old library', thumbSize: 120 }));
   }
 
   // ------------------------------------------------------------ mock After Effects host
@@ -182,6 +189,14 @@
           { kind: 'direct', target: 'ramp', label: 'Gradient Ramp', path: [], colors: [[1, 0.5, 0, 1], [0, 0.2, 1, 1]], layerId: 0x0d, layerName: 'Shape Layer 1', layerIndex: 1 },
           { kind: 'project', target: 'colorshift', label: 'Color Shift', path: [{ matchName: 'ADBE Effect Parade', nth: 0 }], effectMatchName: 'ColorShift', layerId: 0x0d, layerName: 'Shape Layer 1', layerIndex: 1 }
         ]
+      };
+    },
+    inspect: function () {
+      if (!mock.selection.length) return { ok: false, code: 'NO_SELECTION', error: 'Select the layer that has the effect, then try again.' };
+      return {
+        ok: true, desktop: '/desktop', projectPath: '/projects/demo.aep', dirty: mock.projectDirty,
+        layers: [{ layerId: 0x0d, layerType: 'shape', effects: [{ matchName: 'MOCK proGradient', path: [{ matchName: 'ADBE Effect Parade', nth: 0 }, { matchName: 'MOCK proGradient', nth: 0 }],
+          settings: [{ index: 1, name: 'Color 1', matchName: 'MOCK-0001', type: 'COLOR', value: [1, 0, 0, 1] }, { index: 2, name: 'Position 1', matchName: 'MOCK-0002', type: 'OneD', value: 0.25 }] }] }]
       };
     },
     saveProject: function () { mock.projectDirty = false; return { ok: true, projectPath: '/projects/demo.aep' }; },

@@ -15,7 +15,7 @@
  *   Gradient Ramp / 4-Color Gradient : plain scripting (setValue).
  */
 (function (global) {
-    if (global.GradiaHost && global.GradiaHost.__version === 1) return;
+    if (global.GradiaHost && global.GradiaHost.__version === 2) return;
 
     // ------------------------------------------------------------------ JSON (ExtendScript has none)
     var ESC_RE = new RegExp('[\\\\"\\u0000-\\u001f\\u2028\\u2029]', 'g');
@@ -228,7 +228,7 @@
             layer.applyPreset(preset);
             var parade = layer.property(MATCH.effects);
             if (!parade || !parade.numProperties || parade.property(parade.numProperties).matchName !== MATCH.colorama) {
-                throw new Error('After Effects did not add Colorama (the preset was refused)');
+                throw new Error('After Effects refused the Colorama preset');
             }
             if (args.effectName) parade.property(parade.numProperties).name = args.effectName;
             report.applied.push({ layer: layer.name, action: 'added Colorama' });
@@ -243,7 +243,7 @@
             layer.applyPreset(preset);
             var par = layer.property(MATCH.effects);
             var fresh = par.property(par.numProperties);
-            if (fresh.matchName !== MATCH.colorama) throw new Error('After Effects did not add Colorama (the preset was refused)');
+            if (fresh.matchName !== MATCH.colorama) throw new Error('After Effects refused the Colorama preset');
             var problems = [];
             restoreProps(fresh, snaps, problems);
             par.property(oldIndex).remove();
@@ -266,7 +266,7 @@
         var scan = folder ? folder.items : null;
         if (scan) for (var i = 1; i <= scan.length; i++) if (scan[i] instanceof CompItem) { comp = scan[i]; break; }
         if (!comp && item instanceof CompItem) comp = item;
-        if (!comp) { if (item) try { item.remove(); } catch (e) { } throw new Error('Gradia template project did not import'); }
+        if (!comp) { if (item) try { item.remove(); } catch (e) { } throw new Error('Gradia\u2019s helper project didn\u2019t import'); }
         var src = comp.layer(1).property(MATCH.root).property(MATCH.gfill).property(MATCH.gradColors);
         return { folder: folder || item, comp: comp, prop: src };
     }
@@ -304,7 +304,7 @@
         // add a new gradient fill/stroke: inside the selected group, else at the root of Contents
         var parent = selGroups.length ? selGroups[0].property(MATCH.vcontents) : root;
         var created = parent.addProperty(want);
-        if (!created) throw new Error('Could not add a ' + (kind === 'shape-stroke' ? 'Gradient Stroke' : 'Gradient Fill'));
+        if (!created) throw new Error('Couldn\u2019t add a ' + (kind === 'shape-stroke' ? 'Gradient Stroke' : 'Gradient Fill'));
         return { props: [created.property(MATCH.gradColors)], added: 1 };
     }
     function isInSelected(p) {
@@ -316,7 +316,7 @@
     function styleTarget(comp, layer, kind, mode) {
         var def = STYLE[kind];
         var styles = layer.property(MATCH.styles);
-        if (!styles) throw new Error('This layer type does not support Layer Styles');
+        if (!styles) throw new Error('This kind of layer can\u2019t have Layer Styles');
         var group = styles.property(def.group);
         var active = group && styles.enabled !== false && group.enabled;
         if (!active) {
@@ -326,12 +326,12 @@
             if (!added) {
                 deselectAll(comp); layer.selected = true;
                 var id = app.findMenuCommandId(def.menu);
-                if (!id) throw new Error('Could not add ' + def.label + ' automatically. Add it with Layer > Layer Styles > ' + def.label + ', then apply again.');
+                if (!id) throw new Error('Couldn\u2019t add ' + def.label + ' by itself. Add it with Layer \u203A Layer Styles \u203A ' + def.label + ', then apply again.');
                 app.executeCommand(id);
                 styles = layer.property(MATCH.styles);
                 group = styles.property(def.group);
             }
-            if (!group) throw new Error('Could not add ' + def.label);
+            if (!group) throw new Error('Couldn\u2019t add ' + def.label);
             try { group.enabled = true; } catch (e2) { }
         }
         if (def.choice) {           // glows: switch "Color Type" to Gradient
@@ -351,7 +351,7 @@
                 try {
                     var t;
                     if (args.target === 'shape-fill' || args.target === 'shape-stroke') {
-                        if (!(layer instanceof ShapeLayer)) { report.skipped.push({ layer: layer.name, reason: 'not a shape layer (choose a shape layer, or use another target)' }); continue; }
+                        if (!(layer instanceof ShapeLayer)) { report.skipped.push({ layer: layer.name, reason: 'not a shape layer' }); continue; }
                         t = shapeTargets(layer, args.target, args.mode, report);
                     } else {
                         if (!(layer instanceof AVLayer)) { report.skipped.push({ layer: layer.name, reason: 'cameras and lights have no Layer Styles' }); continue; }
@@ -414,7 +414,7 @@
 
     // ------------------------------------------------------------------ public API
     var API = {};
-    API.__version = 1;
+    API.__version = 2;
 
     API.ping = guarded(function () {
         return ok({ aeVersion: app.version, aeMajor: aeVersion(), os: $.os, language: app.isoLanguage, hasLayerId: aeVersion() >= 22 });
@@ -439,15 +439,15 @@
         if (!layers.length) return fail('Select one or more layers in the timeline first.', 'NO_SELECTION');
         var tp = null;
         for (var t = 0; t < THIRD_PARTY.length; t++) if (THIRD_PARTY[t].id === args.target) tp = THIRD_PARTY[t];
-        if (tp) return fail(tp.label + ' gradients cannot be written yet. Gradia needs one sample to learn its format: see Help > Report an unsupported gradient.', 'UNSUPPORTED_TARGET');
+        if (tp) return fail('Gradia can\u2019t write ' + tp.label + ' gradients yet. Use \u22EF \u203A Save diagnostic to help add it.', 'UNSUPPORTED_TARGET');
 
         var report = { applied: [], skipped: [], warnings: [] };
         var usable = [];
         for (var i = 0; i < layers.length; i++) {
             var L = layers[i];
-            if (L.locked) { report.skipped.push({ layer: L.name, reason: 'layer is locked (unlock it to apply)' }); continue; }
+            if (L.locked) { report.skipped.push({ layer: L.name, reason: 'locked, so unlock it first' }); continue; }
             var kind = layerKind(L);
-            if (kind === 'camera' || kind === 'light' || kind === 'other') { report.skipped.push({ layer: L.name, reason: 'a ' + kind + ' layer cannot hold gradients' }); continue; }
+            if (kind === 'camera' || kind === 'light' || kind === 'other') { report.skipped.push({ layer: L.name, reason: kind + ' layers can\u2019t hold gradients' }); continue; }
             usable.push(L);
         }
         var sel = rememberSelection(comp);
@@ -485,7 +485,7 @@
         if (!comp) return fail('Open a composition and select a layer, effect or property that has a gradient.', 'NO_COMP');
         var layers = targetLayers(comp);
         if (!layers.length) return fail('Select a layer, effect or property that has a gradient, then click Save from layer.', 'NO_SELECTION');
-        if (aeVersion() < 22) return fail('Capturing needs After Effects 2022 or later.', 'OLD_AE');
+        if (aeVersion() < 22) return fail('Save from layer needs After Effects 2022 or later.', 'OLD_AE');
         var selected = comp.selectedProperties, selKeys = {};
         for (var s = 0; s < selected.length; s++) selKeys[pathKey(propPath(selected[s]))] = 1;
         var out = [];
@@ -568,9 +568,57 @@
         return ok({ candidates: out, projectPath: proj ? proj.fsName : null, dirty: app.project.dirty, comp: comp.name });
     });
 
+    /**
+     * Diagnostic: every effect on the selected layers with all its settings (match names, types, values).
+     * No layer, comp or project names are included.
+     */
+    function valueTypeName(t) {
+        var names = ['NO_VALUE', 'ThreeD_SPATIAL', 'ThreeD', 'TwoD_SPATIAL', 'TwoD', 'OneD', 'COLOR', 'CUSTOM_VALUE', 'MARKER', 'LAYER_INDEX', 'MASK_INDEX', 'SHAPE', 'TEXT_DOCUMENT'];
+        for (var i = 0; i < names.length; i++) if (PropertyValueType[names[i]] === t) return names[i];
+        return String(t);
+    }
+    function dumpGroup(g, depth) {
+        var list = [];
+        for (var k = 1; k <= g.numProperties; k++) {
+            var p = g.property(k), d = { index: k, name: p.name, matchName: p.matchName };
+            if (p.propertyType === PropertyType.PROPERTY) {
+                d.type = valueTypeName(p.propertyValueType);
+                if (d.type === 'OneD' || d.type === 'TwoD' || d.type === 'ThreeD' || d.type === 'TwoD_SPATIAL' || d.type === 'ThreeD_SPATIAL' || d.type === 'COLOR') {
+                    try { d.value = p.value; } catch (e) { d.value = null; }
+                }
+                if (p.numKeys) d.keyframes = p.numKeys;
+                if (p.expressionEnabled) d.expression = true;
+            } else if (depth < 4) {
+                d.children = dumpGroup(p, depth + 1);
+            }
+            list.push(d);
+        }
+        return list;
+    }
+    API.inspect = guarded(function () {
+        var comp = activeComp();
+        if (!comp) return fail('Open a composition and select the layer that has the effect.', 'NO_COMP');
+        var layers = targetLayers(comp);
+        if (!layers.length) return fail('Select the layer that has the effect, then try again.', 'NO_SELECTION');
+        var out = [];
+        for (var i = 0; i < layers.length; i++) {
+            var L = layers[i], parade = L.property(MATCH.effects), effects = [], counts = {};
+            if (parade) {
+                for (var e = 1; e <= parade.numProperties; e++) {
+                    var fx = parade.property(e), nth = counts[fx.matchName] || 0;
+                    counts[fx.matchName] = nth + 1;
+                    effects.push({ matchName: fx.matchName, path: [{ matchName: MATCH.effects, nth: 0 }, { matchName: fx.matchName, nth: nth }], settings: dumpGroup(fx, 0) });
+                }
+            }
+            out.push({ layerId: L.id, layerType: layerKind(L), effects: effects });
+        }
+        var proj = app.project.file;
+        return ok({ layers: out, desktop: Folder.desktop.fsName, projectPath: proj ? proj.fsName : null, dirty: app.project.dirty });
+    });
+
     /** Save the open project so Gradia can read gradients scripting cannot reach. */
     API.saveProject = guarded(function () {
-        if (!app.project.file) return fail('Save your project once (File > Save As), then capture again. Gradia reads gradients from the saved project file.', 'UNSAVED');
+        if (!app.project.file) return fail('Save your project once (File \u203A Save As), then try again. Gradia reads gradients from the saved project file.', 'UNSAVED');
         app.project.save();
         return ok({ projectPath: app.project.file.fsName });
     });

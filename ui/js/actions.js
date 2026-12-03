@@ -7,17 +7,18 @@
   var Gr = G.core('gradient'), FFX = G.core('ae/ffx'), AEP = G.core('ae/aep'), codecs = G.core('codecs/index'), gradiaCodec = G.core('codecs/gradia');
   var fsp = G.fs.promises, path = G.path;
 
+  // group: the "Apply to" button; sub: the second-row button inside Shape and Layer Style
   var TARGETS = [
-    { id: 'colorama', label: 'Colorama', group: 'Effects' },
-    { id: 'ramp', label: 'Gradient Ramp', group: 'Effects', colors: 2 },
-    { id: 'fourcolor', label: '4-Color Gradient', group: 'Effects', colors: 4 },
-    { id: 'colorshift', label: 'Color Shift (needs a sample)', group: 'Effects', unsupported: true },
-    { id: 'progradient', label: 'proGradient (needs a sample)', group: 'Effects', unsupported: true },
-    { id: 'shape-fill', label: 'Gradient Fill', group: 'Shape layer' },
-    { id: 'shape-stroke', label: 'Gradient Stroke', group: 'Shape layer' },
-    { id: 'style-overlay', label: 'Gradient Overlay', group: 'Layer Styles' },
-    { id: 'style-outerglow', label: 'Outer Glow', group: 'Layer Styles' },
-    { id: 'style-innerglow', label: 'Inner Glow', group: 'Layer Styles' }
+    { id: 'colorama', label: 'Colorama', group: 'Colorama' },
+    { id: 'shape-fill', label: 'Shape Gradient Fill', group: 'Shape', sub: 'Fill' },
+    { id: 'shape-stroke', label: 'Shape Gradient Stroke', group: 'Shape', sub: 'Stroke' },
+    { id: 'style-overlay', label: 'Gradient Overlay', group: 'Layer Style', sub: 'Gradient Overlay' },
+    { id: 'style-outerglow', label: 'Outer Glow', group: 'Layer Style', sub: 'Outer Glow' },
+    { id: 'style-innerglow', label: 'Inner Glow', group: 'Layer Style', sub: 'Inner Glow' },
+    { id: 'ramp', label: 'Gradient Ramp', group: 'Gradient Ramp', colors: 2 },
+    { id: 'fourcolor', label: '4-Color Gradient', group: '4-Color', colors: 4 },
+    { id: 'progradient', label: 'proGradient', group: 'proGradient', unsupported: true },
+    { id: 'colorshift', label: 'Color Shift', group: 'Color Shift', unsupported: true }
   ];
   function target(id) { return TARGETS.filter(function (t) { return t.id === id; })[0]; }
 
@@ -69,9 +70,9 @@
     var tid = opts.target || G.settings.get('target'), t = target(tid), mode = opts.mode || G.settings.get('mode');
     if (!t) return G.ui.status('Pick where to apply the gradient (Apply to).', 'error');
     if (t.unsupported) {
-      G.ui.alert(t.label.replace(/ \(.*/, '') + ' is not supported yet',
-        'Gradia cannot write ' + esc(t.label.replace(/ \(.*/, '')) + ' gradients yet, because its data format is undocumented.<br><br>' +
-        'To add support, apply that effect to a layer, select it and use <b>⋯ &gt; Report an unsupported gradient</b>. It saves a small diagnostic file you can send to the developer.');
+      G.ui.alert(t.label + ' isn’t supported yet',
+        'Gradia can’t write ' + esc(t.label) + ' gradients yet. To help add it, put ' + esc(t.label) + ' on a layer, select the layer, ' +
+        'then choose <b>⋯ › Save diagnostic</b>. Send the file it saves to your Desktop to Gradia support.');
       return null;
     }
     var g = Gr.normalize(preset), args = { target: tid, mode: mode, presetName: g.name }, files = [], warnings = [];
@@ -135,32 +136,35 @@
   }
 
   // ------------------------------------------------------------ capture ("Save from layer")
+  /**
+   * The saved project's bytes (saving first if it has unsaved changes, after asking).
+   * Returns { bytes, error } or null when the user cancels.
+   */
+  async function projectBytes(info) {
+    if (!info.projectPath) return { bytes: null, error: 'Save your project once (File › Save As), then try again. Gradia reads these gradients from the saved project file.' };
+    if (info.dirty) {
+      if (G.settings.get('askBeforeSaving')) {
+        var answer = await G.ui.confirm('Save the project first?',
+          'Gradia reads this from the saved project file, so it needs to save your project first.' +
+          '<label class="row" style="margin-top:8px"><input type="checkbox" id="dont-ask"> Don’t ask again</label>',
+          [{ id: 'cancel', label: 'Cancel' }, { id: 'save', label: 'Save and continue', cls: 'primary' }],
+          function (dlg) { var cb = dlg.querySelector('#dont-ask'); if (cb && cb.checked) G.settings.set('askBeforeSaving', false); });
+        if (answer !== 'save') return null;
+      }
+      var sv = await G.host.call('saveProject');
+      if (!sv.ok) return { bytes: null, error: sv.error };
+    }
+    try { return { bytes: new Uint8Array(await fsp.readFile(info.projectPath)), error: null }; }
+    catch (e) { return { bytes: null, error: 'Couldn’t read the saved project (' + e.message + ').' }; }
+  }
+
   async function readCandidates(cands, scan) {
     var needProject = cands.some(function (c) { return c.kind === 'project'; });
     var bytes = null, projectError = null;
     if (needProject) {
-      if (!scan.projectPath) {
-        projectError = 'Save your project once (File > Save As). Gradia reads these gradients from the saved project file.';
-      } else {
-        if (scan.dirty) {
-          var go = true;
-          if (G.settings.get('askBeforeSaving')) {
-            var answer = await G.ui.confirm('Save the project?',
-              'Gradia reads shape, Layer Style and Colorama gradients from the saved project file, so the project must be saved first.' +
-              '<label class="row" style="margin-top:8px"><input type="checkbox" id="dont-ask"> Don’t ask again</label>',
-              [{ id: 'cancel', label: 'Cancel' }, { id: 'save', label: 'Save project and continue', cls: 'primary' }],
-              function (dlg) { var cb = dlg.querySelector('#dont-ask'); if (cb && cb.checked) G.settings.set('askBeforeSaving', false); });
-            go = answer === 'save';
-          }
-          if (!go) return null;
-          var sv = await G.host.call('saveProject');
-          if (!sv.ok) projectError = sv.error;
-        }
-        if (!projectError) {
-          try { bytes = new Uint8Array(await fsp.readFile(scan.projectPath)); }
-          catch (e) { projectError = 'Could not read the saved project (' + e.message + ').'; }
-        }
-      }
+      var pb = await projectBytes(scan);
+      if (!pb) return null;
+      bytes = pb.bytes; projectError = pb.error;
     }
     return cands.map(function (c) {
       var r = { cand: c, gradient: null, error: null, note: null, raw: null };
@@ -171,9 +175,8 @@
           if (c.target === 'fourcolor') r.note = '4-Color Gradient is two-dimensional: its four colors were saved left to right in point order.';
         } else if (target(c.target) && target(c.target).unsupported) {
           if (projectError) throw new Error(projectError);
-          try { AEP.readGradient(bytes, c.layerId, c.path); throw new Error('unexpected'); }
-          catch (e) { r.raw = e.raw || []; }
-          r.error = target(c.target).label.replace(/ \(.*/, '') + ' gradients cannot be read yet. Click “Save diagnostic” and send the file so support can be added.';
+          r.unsupported = true;
+          r.error = 'Gradia can’t read ' + target(c.target).label + ' yet. Click Save diagnostic and send the file to Gradia support.';
         } else {
           if (projectError) throw new Error(projectError);
           var res = AEP.readGradient(bytes, c.layerId, c.path);
@@ -192,7 +195,7 @@
 
   function defaultName(c, all) {
     var sameLayer = all.filter(function (x) { return x.cand.layerId === c.layerId; }).length;
-    return sameLayer > 1 || c.label !== c.layerName ? c.layerName + ' – ' + c.label : c.layerName;
+    return sameLayer > 1 || c.label !== c.layerName ? c.layerName + ' - ' + c.label : c.layerName;
   }
 
   async function capture() {
@@ -204,8 +207,8 @@
     }
     if (!scan.candidates.length) {
       G.ui.alert('No gradient found',
-        'The selected layers have no gradient Gradia can capture. Gradia captures:<ul><li>Colorama, Gradient Ramp, 4-Color Gradient effects</li>' +
-        '<li>Shape layer Gradient Fill and Gradient Stroke</li><li>Layer Styles: Gradient Overlay, and Outer/Inner Glow set to Gradient</li></ul>');
+        'Gradia found no gradient on the selected layers. It can save gradients from:<ul><li>Colorama, Gradient Ramp and 4-Color Gradient</li>' +
+        '<li>Shape layer Gradient Fill and Gradient Stroke</li><li>Layer Styles: Gradient Overlay, and Outer or Inner Glow set to Gradient</li></ul>');
       G.ui.status('');
       return;
     }
@@ -235,32 +238,45 @@
     if (picked.openEditor && saved.length) G.editor.open(saved[0].preset, { key: saved[0].key, selectName: true });
   }
 
-  /** Save a diagnostic file for an effect Gradia cannot read yet (raw palette bytes, no project content). */
-  async function saveDiagnostic(r) {
-    var info = await G.host.call('ping');
+  /**
+   * ⋯ › Save diagnostic: every effect on the selected layers with all its settings, plus the effect's raw
+   * data from the saved project. Saved to the Desktop. No layer, comp or project names are included.
+   */
+  async function saveDiagnostic() {
+    G.ui.status('Reading the selected layer…');
+    var info = await G.host.call('inspect');
+    if (!info.ok) return G.ui.status(info.error, 'error');
+    var nFx = info.layers.reduce(function (n, l) { return n + l.effects.length; }, 0);
+    if (!nFx) { G.ui.status(''); return G.ui.alert('No effects found', 'The selected layer has no effects. Add the effect you want supported, select the layer, then try again.'); }
+    var pb = await projectBytes(info), note = null;
+    if (!pb) return G.ui.status('');
+    if (pb.error) note = pb.error;
+    var ping = await G.host.call('ping');
     var doc = {
-      gradiaDiagnostic: 1, gradiaVersion: G.VERSION, aeVersion: info.ok ? info.aeVersion : null, os: info.ok ? info.os : null,
-      effect: r.cand.label, effectMatchName: r.cand.effectMatchName || null, target: r.cand.target,
-      note: 'Raw arbitrary-data blocks of the effect. Contains no layer names, file paths or other project content.',
-      blocks: (r.raw || []).map(function (b) { var s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); })
+      gradiaDiagnostic: 2, gradiaVersion: G.VERSION, aeVersion: ping.ok ? ping.aeVersion : null, os: ping.ok ? ping.os : null,
+      note: 'Effect settings from the selected layers. No layer, comp or project names are included.' + (note ? ' Raw data missing: ' + note : ''),
+      layers: info.layers.map(function (l) {
+        return {
+          layerType: l.layerType,
+          effects: l.effects.map(function (fx) {
+            var raw = [];
+            if (pb.bytes) { try { raw = AEP.rawBlocks(pb.bytes, l.layerId, fx.path); } catch (e) { raw = ['error: ' + e.message]; } }
+            return {
+              matchName: fx.matchName, settings: fx.settings,
+              raw: raw.map(function (b) { if (typeof b === 'string') return b; var s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); })
+            };
+          })
+        };
+      })
     };
-    var file = await G.host.saveDialog({ title: 'Save diagnostic', name: 'gradia-diagnostic-' + r.cand.target + '.json', types: ['json'], initial: G.host.documentsDir() });
-    if (!file) return;
-    if (!/\.json$/i.test(file)) file += '.json';
-    await fsp.writeFile(file, JSON.stringify(doc, null, 2), 'utf8');
-    G.ui.status('Diagnostic saved: ' + file, 'ok');
-  }
-
-  /** ⋯ menu: Report an unsupported gradient. */
-  async function reportUnsupported() {
-    var scan = await G.host.call('scan');
-    if (!scan.ok) return G.ui.status(scan.error, 'error');
-    var third = scan.candidates.filter(function (c) { return target(c.target) && target(c.target).unsupported; });
-    if (!third.length) return G.ui.alert('Nothing to report', 'Select a layer with a Color Shift or proGradient effect first.');
-    var res = await readCandidates(third, scan);
-    if (!res) return;
-    for (var i = 0; i < res.length; i++) if (res[i].raw && res[i].raw.length) return saveDiagnostic(res[i]);
-    G.ui.alert('No data found', 'Gradia found the effect but no gradient data in the saved project.' + (res[0] && res[0].error ? '<br><br>' + esc(res[0].error) : ''));
+    var d = new Date(), pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var name = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-gradia-diagnostic-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';
+    var file = path.join(info.desktop || G.host.documentsDir(), name);
+    try { await fsp.writeFile(file, JSON.stringify(doc, null, 2), 'utf8'); }
+    catch (e) { return G.ui.alert('Couldn’t save the diagnostic', esc(e.message)); }
+    G.ui.status('Saved ' + name + ' to your Desktop', 'ok');
+    if (G.child) G.host.reveal(file);
+    return G.ui.alert('Diagnostic saved', 'Saved <b>' + esc(name) + '</b> to your Desktop.<br><br>Send that file to Gradia support. It lists the effect settings on the selected layer and nothing else from your project.');
   }
 
   // ------------------------------------------------------------ import
@@ -339,11 +355,11 @@
 
   // ------------------------------------------------------------ export
   var FORMATS = [
-    { id: 'gradia-pack', label: 'Gradia pack (.gradia-pack): one file, keeps folders and every detail' },
-    { id: 'gradia-files', label: 'Gradia files (.gradia): one file per gradient, in folders' },
-    { id: 'css', label: 'CSS (.css): custom properties' },
-    { id: 'svg', label: 'SVG (.svg): linear gradients with swatches' },
-    { id: 'grd', label: 'Photoshop gradients (.grd)' }
+    { id: 'gradia-pack', label: 'Gradia pack (.gradia-pack), one file' },
+    { id: 'gradia-files', label: 'Gradia files (.gradia), one per gradient' },
+    { id: 'css', label: 'CSS (.css)' },
+    { id: 'svg', label: 'SVG (.svg)' },
+    { id: 'grd', label: 'Photoshop (.grd)' }
   ];
 
   async function exportList(list, format, meta) {
@@ -381,7 +397,7 @@
 
   G.actions = {
     TARGETS: TARGETS, target: target, FORMATS: FORMATS,
-    apply: apply, capture: capture, saveDiagnostic: saveDiagnostic, reportUnsupported: reportUnsupported,
+    apply: apply, capture: capture, saveDiagnostic: saveDiagnostic,
     importFiles: importFiles, importPaths: importPaths, exportList: exportList, cleanTemp: cleanTemp
   };
 })(window.Gradia);

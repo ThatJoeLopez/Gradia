@@ -1,11 +1,13 @@
 /**
- * Virtualized thumbnail grid. Only the rows in view (plus a small margin) exist in the DOM; thumbnails are
- * rendered in small time slices and kept in an LRU cache, so thousands of presets scroll smoothly and the
- * size slider re-renders instantly.
+ * Virtualized thumbnail grid with collapsible section headings. Only the rows in view (plus a small margin)
+ * exist in the DOM; thumbnails are rendered in small time slices and kept in an LRU cache, so thousands of
+ * presets scroll smoothly and the size slider re-renders instantly.
  */
 (function (G) {
   'use strict';
   var T = G.core('thumbnail');
+  var HOLE = 0.3, HEAD_H = 30;
+  G.HOLE = HOLE;
 
   function LRU(max) {
     var m = new Map();
@@ -39,11 +41,13 @@
     this.items = [];
     this.size = 72;
     this.mode = 'conic';
-    this.hole = 0.3;
+    this.hole = HOLE;
+    this.sections = null;
     this.selected = new Set();
     this.anchor = -1;
     this.focus = -1;
     this.cells = new Map();       // index -> element
+    this.heads = new Map();       // section index -> element
     this.thumbs = LRU(1500);      // key -> ImageData
     this.queue = [];
     this.badges = {};
@@ -57,8 +61,13 @@
     });
   }
 
-  Grid.prototype.setItems = function (items, keepScroll) {
+  /**
+   * items: the visible items in order. sections (optional): [{ key, label, start, n, total, collapsed }],
+   * where start/n index into items (n = 0 when collapsed).
+   */
+  Grid.prototype.setItems = function (items, keepScroll, sections) {
     this.items = items;
+    this.sections = sections && sections.length ? sections : null;
     var keys = {};
     items.forEach(function (it) { keys[it.key] = 1; });
     var sel = this.selected;
@@ -68,47 +77,88 @@
     this.layout();
   };
 
-  Grid.prototype.setLook = function (size, mode, hole) {
-    var changed = size !== this.size || mode !== this.mode || hole !== this.hole;
-    if (!changed) return;
-    // keep the first visible item in view while resizing
-    var first = this.cols ? Math.floor(this.wrap.scrollTop / this.cellH) * this.cols : 0;
-    this.size = size; this.mode = mode; this.hole = hole;
+  Grid.prototype.setLook = function (size, mode) {
+    if (size === this.size && mode === this.mode) return;
+    // keep the same part of the list in view while resizing
+    var ratio = this.wrap.scrollHeight ? this.wrap.scrollTop / this.wrap.scrollHeight : 0;
+    this.size = size; this.mode = mode;
     this.clearCells();
     this.layout();
-    if (this.cols) this.wrap.scrollTop = Math.floor(first / this.cols) * this.cellH;
+    this.wrap.scrollTop = ratio * this.wrap.scrollHeight;
     this.render();
   };
 
   Grid.prototype.clearCells = function () {
     this.cells.forEach(function (el) { el.remove(); });
     this.cells.clear();
+    this.heads.forEach(function (el) { el.remove(); });
+    this.heads.clear();
     this.queue = [];
   };
 
   Grid.prototype.layout = function () {
-    var w = this.wrap.clientWidth - 8;
-    this.cellW = this.size + 18;
-    this.cellH = this.size + (this.size >= 48 ? 38 : 22);
+    var w = this.wrap.clientWidth - 16;
+    this.cellW = this.size + 22;
+    this.cellH = this.size + (this.size >= 48 ? 44 : 24);
     this.cols = Math.max(1, Math.floor(w / this.cellW));
-    this.padX = Math.max(4, Math.floor((w - this.cols * this.cellW) / 2) + 4);
-    var rows = Math.ceil(this.items.length / this.cols);
-    this.inner.style.height = (rows * this.cellH + 8) + 'px';
-    this.cells.forEach(function (el) { el.remove(); });
-    this.cells.clear();
+    this.padX = 8;
+    // blocks: one per section (or one unnamed block), each with its heading y and first row y
+    var secs = this.sections || [{ start: 0, n: this.items.length, label: null }], y = 6, cols = this.cols, cellH = this.cellH;
+    this.blocks = secs.map(function (s) {
+      var b = { sec: s, start: s.start, n: s.n, headY: y };
+      if (s.label != null) y += HEAD_H;
+      b.rowY = y;
+      y += Math.ceil(s.n / cols) * cellH;
+      if (s.label != null) y += 4;
+      return b;
+    });
+    this.inner.style.height = (y + 8) + 'px';
+    this.clearCells();
     this.render();
   };
 
+  /** Block holding item i (binary search over block starts). */
+  Grid.prototype.blockOf = function (i) {
+    var b = this.blocks, lo = 0, hi = b.length - 1;
+    while (lo < hi) { var m = (lo + hi + 1) >> 1; if (b[m].start <= i) lo = m; else hi = m - 1; }
+    while (lo > 0 && !b[lo].n) lo--;   // folded sections hold no items
+    return b[lo];
+  };
+
+  Grid.prototype.posOf = function (i) {
+    var b = this.blockOf(i), k = i - b.start;
+    return { x: this.padX + (k % this.cols) * this.cellW, y: b.rowY + Math.floor(k / this.cols) * this.cellH };
+  };
+
   Grid.prototype.render = function () {
-    if (!this.items.length) return;
-    var top = this.wrap.scrollTop, h = this.wrap.clientHeight;
-    var r0 = Math.max(0, Math.floor(top / this.cellH) - 2);
-    var r1 = Math.ceil((top + h) / this.cellH) + 2;
-    var i0 = r0 * this.cols, i1 = Math.min(this.items.length, r1 * this.cols);
-    var self = this;
-    this.cells.forEach(function (el, i) { if (i < i0 || i >= i1) { el.remove(); self.cells.delete(i); } });
-    for (var i = i0; i < i1; i++) if (!this.cells.has(i)) this.cells.set(i, this.makeCell(i));
+    if (!this.blocks) return;
+    var top = this.wrap.scrollTop - this.cellH * 2, bottom = this.wrap.scrollTop + this.wrap.clientHeight + this.cellH * 2;
+    var want = {}, wantHead = {}, self = this;
+    this.blocks.forEach(function (b, bi) {
+      if (b.sec.label != null && b.headY + HEAD_H >= top && b.headY <= bottom) wantHead[bi] = 1;
+      if (!b.n) return;
+      var rows = Math.ceil(b.n / self.cols);
+      var r0 = Math.max(0, Math.floor((top - b.rowY) / self.cellH)), r1 = Math.min(rows, Math.ceil((bottom - b.rowY) / self.cellH));
+      for (var r = r0; r < r1; r++) for (var c = 0; c < self.cols; c++) { var k = r * self.cols + c; if (k < b.n) want[b.start + k] = 1; }
+    });
+    this.cells.forEach(function (el, i) { if (!want[i]) { el.remove(); self.cells.delete(i); } });
+    this.heads.forEach(function (el, i) { if (!wantHead[i]) { el.remove(); self.heads.delete(i); } });
+    Object.keys(wantHead).forEach(function (k) { if (!self.heads.has(+k)) self.heads.set(+k, self.makeHead(self.blocks[+k])); });
+    Object.keys(want).forEach(function (k) { if (!self.cells.has(+k)) self.cells.set(+k, self.makeCell(+k)); });
     this.pump();
+  };
+
+  Grid.prototype.makeHead = function (b) {
+    var s = b.sec, self = this, el = document.createElement('div');
+    el.className = 'sec' + (s.collapsed ? ' folded' : '');
+    el.style.top = b.headY + 'px';
+    el.innerHTML = '<span class="chev">▾</span><span class="sl"></span><span class="sn"></span>';
+    el.querySelector('.sl').textContent = s.label;
+    el.querySelector('.sn').textContent = s.total;
+    el.title = s.collapsed ? 'Show' : 'Hide';
+    el.addEventListener('click', function () { if (self.cb.onToggleSection) self.cb.onToggleSection(s.key); });
+    this.inner.appendChild(el);
+    return el;
   };
 
   Grid.prototype.thumbKey = function (p) {
@@ -119,9 +169,11 @@
     var it = this.items[i], p = it.preset, self = this;
     var el = document.createElement('div');
     el.className = 'cell' + (this.selected.has(it.key) ? ' sel' : '');
-    el.style.left = (this.padX + (i % this.cols) * this.cellW) + 'px';
-    el.style.top = (4 + Math.floor(i / this.cols) * this.cellH) + 'px';
-    el.style.width = this.cellW + 'px';
+    var pos = this.posOf(i);
+    el.style.left = pos.x + 'px';
+    el.style.top = pos.y + 'px';
+    el.style.width = (this.cellW - 6) + 'px';
+    el.style.height = (this.cellH - 6) + 'px';
     el.dataset.index = i;
     el.draggable = true;
     var c = document.createElement('canvas');
@@ -135,7 +187,7 @@
     }
     if (it.favorite) { var f = document.createElement('span'); f.className = 'fav'; f.textContent = '★'; el.appendChild(f); }
     if (it.badge && this.size >= 56) { var b = document.createElement('span'); b.className = 'src'; b.textContent = it.badge; el.appendChild(b); }
-    el.title = this.cb.hoverPreview && this.cb.hoverPreview() ? '' : p.name;
+    el.title = p.name;
     var key = this.thumbKey(p), img = this.thumbs.get(key);
     if (img) this.paint(c, img);
     else this.queue.push({ i: i, canvas: c, key: key });
@@ -151,13 +203,10 @@
       if (!self.selected.has(it.key)) self.select([it.key], i);
       self.cb.onContext(it, e);
     });
-    el.addEventListener('mouseenter', function () { self.cb.onHover(it, el); });
-    el.addEventListener('mouseleave', function () { self.cb.onHover(null, el); });
     el.addEventListener('dragstart', function (e) {
       if (!self.selected.has(it.key)) self.select([it.key], i);
       e.dataTransfer.setData('application/x-gradia-keys', JSON.stringify(Array.from(self.selected)));
       e.dataTransfer.effectAllowed = 'move';
-      self.cb.onHover(null, el);
     });
     this.inner.appendChild(el);
     return el;
@@ -227,7 +276,7 @@
   };
 
   Grid.prototype.scrollToIndex = function (i) {
-    var y = Math.floor(i / this.cols) * this.cellH;
+    var y = this.posOf(i).y;
     if (y < this.wrap.scrollTop) this.wrap.scrollTop = y;
     else if (y + this.cellH > this.wrap.scrollTop + this.wrap.clientHeight) this.wrap.scrollTop = y + this.cellH - this.wrap.clientHeight;
   };

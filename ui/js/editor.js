@@ -55,21 +55,21 @@
       els.hue.value = 0;
       draw();
     });
-    els.category = h('input', { type: 'text', list: 'e-folders', placeholder: 'Folder (e.g. Warm/Sunsets)' });
+    els.category = h('input', { type: 'text', list: 'e-folders', placeholder: 'Folder, for example Warm/Sunsets' });
     els.folders = h('datalist', { id: 'e-folders' });
     els.tags = h('input', { type: 'text', placeholder: 'tags, comma separated' });
-    els.credit = h('input', { type: 'text', placeholder: 'Credit / source (optional)' });
+    els.credit = h('input', { type: 'text', placeholder: 'Credit or source (optional)' });
     els.where = h('div', { class: 'note' });
 
     root.appendChild(h('div', { class: 'ebody' }, [
       els.ramp,
-      h('div', { class: 'note', text: 'Top: opacity stops. Bottom: color stops. Click a track to add a stop, drag it away from the bar to remove it. ◆ = midpoint.' }),
+      h('div', { class: 'note', text: 'Top track: opacity stops. Bottom track: color stops. Click a track to add a stop, and drag a stop off the bar to delete it. ◆ marks a midpoint.' }),
       h('div', { class: 'previews' }, [els.disk, h('div', { class: 'bars' }, [els.props])]),
       h('div', { class: 'toolsrow' }, [
         h('span', { class: 'lbl', text: 'Blend' }), els.interp,
         h('button', { text: 'Reverse', onclick: function () { commit(Gr.reverse(st.g)); } }),
         h('button', { text: 'Spread evenly', onclick: function () { commit(Gr.spreadEvenly(st.g)); } }),
-        h('button', { text: 'Randomize', title: 'New harmonious colors, same stops', onclick: function () { commit(Gr.randomize(st.g)); } })
+        h('button', { text: 'Randomize', title: 'New colors, same stops', onclick: function () { commit(Gr.randomize(st.g)); } })
       ]),
       h('div', { class: 'toolsrow' }, [h('span', { class: 'lbl', text: 'Hue' }), els.hue]),
       h('div', { class: 'props' }, [
@@ -80,7 +80,7 @@
       els.where
     ]));
 
-    els.apply = h('button', { text: 'Apply to selection', title: 'Apply this gradient to the selected layers (uses the target picked in the panel header)', onclick: function () { G.actions.apply(current(), { name: current().name }); } });
+    els.apply = h('button', { text: 'Apply to selection', title: 'Apply to the selected layers, using the Apply to choice in the panel', onclick: function () { G.actions.apply(current(), { name: current().name }); } });
     els.saveNew = h('button', { text: 'Save as new', onclick: function () { save(true); } });
     els.save = h('button', { class: 'primary', text: 'Save', onclick: function () { save(false); } });
     root.appendChild(h('div', { class: 'efoot' }, [els.apply, h('span', { class: 'grow' }), h('button', { text: 'Cancel', onclick: function () { close(); } }), els.saveNew, els.save]));
@@ -118,7 +118,7 @@
     var lut = T.makeLut(g);
     els.bar.getContext('2d').putImageData(new ImageData(T.renderBar(g, w, hgt, { lut: lut }), w, hgt), 0, 0);
     var px = 240;
-    els.disk.getContext('2d').putImageData(new ImageData(T.renderDisk(g, px, { mode: G.settings.get('thumbMode'), hole: G.settings.get('thumbHole'), lut: lut }), px, px), 0, 0);
+    els.disk.getContext('2d').putImageData(new ImageData(T.renderDisk(g, px, { mode: G.settings.get('thumbMode'), hole: G.HOLE, lut: lut }), px, px), 0, 0);
     drawStops(els.colorTrack, 'colorStops');
     drawStops(els.alphaTrack, 'alphaStops');
     if (!light) { drawProps(); els.interp.value = g.interpolation; }
@@ -363,8 +363,8 @@
     var targetSource = st.writable ? st.sourceId : 'personal';
     lib.folders(targetSource).forEach(function (f) { els.folders.appendChild(h('option', { value: f })); });
     els.where.innerHTML = entry
-      ? 'In <b>' + esc(src.label) + '</b>' + (st.writable ? '' : ' (read-only: saving makes a copy in My Library)')
-      : 'New gradient: saved to <b>My Library</b>';
+      ? 'In <b>' + esc(src.label) + '</b>' + (st.writable ? '' : '. Saving makes a copy in My Library.')
+      : 'New gradient. It saves to <b>My Library</b>.';
     root.classList.remove('hidden');
     draw();
     if (opts.selectName) { els.name.focus(); els.name.select(); } else els.ramp.focus && root.focus();
@@ -387,7 +387,7 @@
         res = await lib.save(p, { sourceId: target });
       }
     } catch (e) {
-      G.ui.status('Could not save: ' + e.message, 'error');
+      G.ui.status('Couldn’t save: ' + e.message, 'error');
       return;
     }
     st.key = res.entry.key;
@@ -396,7 +396,7 @@
     st.original = Gr.clone(res.entry.preset);
     st.g = Gr.clone(res.entry.preset);
     els.name.value = st.g.name;
-    if (res.conflict) G.ui.alert('Saved as a copy', 'Someone else changed this gradient in the shared folder while you were editing. Their version is kept, and yours was saved next to it as <b>' + esc(res.entry.preset.name) + '</b>.');
+    if (res.conflict) G.ui.alert('Saved as a copy', 'Someone on your team changed this gradient while you were editing. Gradia kept their version and saved yours next to it as <b>' + esc(res.entry.preset.name) + '</b>.');
     else G.ui.status('Saved “' + res.entry.preset.name + '”', 'ok');
     G.app.reload({ reveal: res.entry.key });
     draw();

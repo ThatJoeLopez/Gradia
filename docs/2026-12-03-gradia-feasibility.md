@@ -27,8 +27,8 @@ ExtendScript reads and writes most effect parameters with `Property.setValue`. G
 | **4-Color Gradient** | Yes | Yes | Easy | `setValue` on the 4 colors (nested in a group, found by match name). It is a 2D effect: Gradia uses 4 evenly spaced samples and says so. |
 | **Shape layer Gradient Fill / Gradient Stroke** | Yes | Yes | Hard | Write: Gradia writes a tiny AE project whose shape gradient holds the new stops, imports it, copies its Colors property (`app.executeCommand` Copy) and pastes it onto the target property (Paste), then deletes the imported items. All other gradient settings (type, start/end points, opacity) stay as they were. Read: from the saved project. |
 | **Layer Styles: Gradient Overlay, Outer Glow, Inner Glow** | Yes | Yes | Hard | Same copy/paste route as shapes. For glows Gradia switches the style's color mode to Gradient. If the style is missing it is added (scripting first, then the Layer > Layer Styles menu command). |
-| **Color Shift** | No (1.0) | No (1.0) | Not possible yet | The effect's data format is undocumented, and there is no sample to learn it from. Gradia says so clearly, and *⋯ › Report an unsupported gradient* saves a diagnostic file holding only the effect's raw data blocks, so support can be added. |
-| **proGradient** | No (1.0) | No (1.0) | Not possible yet | Same as Color Shift. |
+| **Color Shift** | No (1.0) | No (1.0) | Not possible yet | The effect's data format is undocumented, and there is no sample to learn it from. Gradia says so clearly, and *⋯ › Save diagnostic* saves a file to the Desktop with every setting of every effect on the selected layer (match names, types, values) plus the effect's raw data blocks, and no layer, comp or project names. |
+| **proGradient** | No (1.0) | No (1.0) | Next | Same as Color Shift. If the diagnostic shows its colors and positions are ordinary effect settings, Gradia can write them with plain scripting (`setValue`), the same reliable route as Gradient Ramp. |
 
 ### File formats verified
 

@@ -8,41 +8,49 @@
 </head>
 <body>
   <div id="app">
-    <header class="bar top">
-      <label class="target" title="Where gradients are applied">
+    <header class="top">
+      <div class="applyto">
         <span class="lbl">Apply to</span>
-        <select id="target"></select>
-      </label>
-      <div class="seg" id="mode" title="Replace the gradient on an existing instance, or add a new one">
-        <button data-mode="replace" class="on">Replace</button><button data-mode="add">Add new</button>
+        <div class="pills" id="targets"></div>
       </div>
-      <span class="grow"></span>
-      <button id="btn-capture" class="primary" title="Save the gradient from the selected layer, effect or property">Save from layer</button>
-      <button id="btn-new" class="icon" title="New gradient">＋</button>
-      <button id="btn-menu" class="icon" title="Import, export, settings">⋯</button>
+      <div class="pills sub hidden" id="subtargets"></div>
+      <div class="actionsrow">
+        <div class="seg" id="mode" title="What to do when the layer already has one">
+          <button data-mode="replace" class="on">Replace existing</button><button data-mode="add">Add new</button>
+        </div>
+        <span class="grow"></span>
+        <button id="btn-capture" title="Save the gradient from the selected layer into your library">Save from layer</button>
+        <button id="btn-new" class="icon" title="New gradient">＋</button>
+        <button id="btn-menu" class="icon" title="Import, export, settings">⋯</button>
+      </div>
     </header>
-    <div class="bar tools">
-      <input id="search" type="search" placeholder="Search names, tags (tag:metal), folders" autocomplete="off">
-      <select id="sort" title="Sort">
-        <option value="library">Library order</option>
-        <option value="name">Name</option>
-        <option value="recent">Recently used</option>
-        <option value="newest">Newest</option>
-        <option value="hue">Hue</option>
-        <option value="light">Lightness</option>
-      </select>
-      <button id="btn-view" class="icon" title="Thumbnail style: conic sweep / linear">◔</button>
-      <input id="size" type="range" min="32" max="256" step="4" value="72" title="Thumbnail size">
+    <div class="tools">
+      <button id="btn-side" class="icon" title="Show folders, favorites and tags">☰</button>
+      <div class="searchbox"><input id="search" type="search" placeholder="Search" autocomplete="off"></div>
+      <button id="btn-view" title="Sort, thumbnail style and size">View ▾</button>
     </div>
     <div class="body">
-      <nav id="sidebar"></nav>
+      <nav id="sidebar" class="collapsed"></nav>
       <main id="gridwrap" tabindex="0">
         <div id="grid"></div>
         <div id="empty" class="empty hidden"></div>
       </main>
     </div>
-    <footer class="bar status"><span id="status">Loading…</span><span class="grow"></span><span id="count"></span></footer>
-    <div id="tip" class="tip hidden"><canvas width="160" height="160"></canvas><div class="tipname"></div><div class="tipmeta"></div></div>
+    <footer class="status"><span id="status">Loading…</span><span class="grow"></span><span id="count"></span></footer>
+    <div id="viewpop" class="pop hidden">
+      <div class="prow"><span class="lbl">Sort</span>
+        <select id="sort">
+          <option value="library">By folder</option>
+          <option value="name">Name</option>
+          <option value="recent">Recently used</option>
+          <option value="newest">Newest</option>
+        </select>
+      </div>
+      <div class="prow"><span class="lbl">Style</span>
+        <div class="seg" id="thumbmode"><button data-v="conic">Circle</button><button data-v="linear">Linear</button></div>
+      </div>
+      <div class="prow"><span class="lbl">Size</span><input id="size" type="range" min="32" max="256" step="4" value="72"></div>
+    </div>
     <div id="ctx" class="menu hidden"></div>
     <div id="modal" class="modal hidden"><div class="dialog"></div></div>
     <section id="editor" class="editor hidden"></section>

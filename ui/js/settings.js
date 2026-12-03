@@ -2,46 +2,46 @@
 (function (G) {
   'use strict';
   var DEFAULTS = {
-    libraryDir: null,            // null = <Documents>/Gradia Library
     teamDir: '',
-    teamLabel: 'Team',
-    teamReadOnly: false,
     clickToApply: 'double',      // 'single' | 'double'
     target: 'colorama',
     mode: 'replace',             // 'replace' | 'add'
     thumbMode: 'conic',          // 'conic' | 'linear'
     thumbSize: 72,
-    thumbHole: 0.3,
-    hoverPreview: true,
-    askBeforeSaving: true,       // capture: ask before saving the AE project
-    showStarter: true,
+    askBeforeSaving: true,       // capture and diagnostics: ask before saving the AE project
     sort: 'library',
-    sidebar: true,
-    cssExportKind: 'linear',
+    sidebar: false,
+    collapsed: {},               // section key -> true when folded
     lastImportDir: '',
     lastExportDir: ''
   };
-  var values = {}, file = null, timer = null;
+  var values = {}, file = null, timer = null, legacyDir = null;
+
+  /** My Library always lives in <Documents>/Gradia Library. */
+  function libraryDir() { return G.path.join(G.host.documentsDir(), 'Gradia Library'); }
 
   function load() {
     file = G.path.join(G.host.userDataDir(), 'settings.json');
-    values = Object.assign({}, DEFAULTS);
+    values = JSON.parse(JSON.stringify(DEFAULTS));
     try {
       var saved = JSON.parse(G.fs.readFileSync(file, 'utf8'));
       Object.keys(DEFAULTS).forEach(function (k) { if (saved[k] !== undefined) values[k] = saved[k]; });
+      // version 1.0.0 let people pick the library folder; offer once to bring those gradients over
+      if (saved.libraryDir && G.path.resolve(saved.libraryDir) !== G.path.resolve(libraryDir())) legacyDir = saved.libraryDir;
     } catch (e) { /* first run or unreadable: defaults */ }
-    if (!values.libraryDir) values.libraryDir = G.path.join(G.host.documentsDir(), 'Gradia Library');
     values.thumbSize = Math.max(32, Math.min(256, +values.thumbSize || 72));
+    if (!values.collapsed || typeof values.collapsed !== 'object') values.collapsed = {};
     return values;
   }
 
   function writeNow() {
+    clearTimeout(timer);
     try {
       G.fs.mkdirSync(G.path.dirname(file), { recursive: true });
       var tmp = file + '.' + Math.random().toString(36).slice(2) + '.tmp';
       G.fs.writeFileSync(tmp, JSON.stringify(values, null, 2), 'utf8');
       G.fs.renameSync(tmp, file);
-    } catch (e) { if (G.ui) G.ui.status('Could not save settings: ' + e.message, 'error'); }
+    } catch (e) { if (G.ui) G.ui.status('Couldn’t save settings: ' + e.message, 'error'); }
   }
 
   function set(k, v) {
@@ -51,5 +51,16 @@
   }
   function get(k) { return values[k]; }
 
-  G.settings = { load: load, get: get, set: set, flush: writeNow, DEFAULTS: DEFAULTS, file: function () { return file; } };
+  /** Back to the defaults. Gradients are never touched. */
+  function reset() {
+    values = JSON.parse(JSON.stringify(DEFAULTS));
+    writeNow();
+  }
+
+  G.settings = {
+    load: load, get: get, set: set, flush: writeNow, reset: reset, DEFAULTS: DEFAULTS, libraryDir: libraryDir,
+    file: function () { return file; },
+    legacyLibraryDir: function () { return legacyDir; },
+    clearLegacy: function () { legacyDir = null; writeNow(); }
+  };
 })(window.Gradia);

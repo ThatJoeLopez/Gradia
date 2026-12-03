@@ -23,11 +23,16 @@ The installer uses Adobe's own plugin installer (UPIA), which comes with the Cre
 
 | What | Windows | macOS |
 |---|---|---|
-| My Library (default) | `Documents\Gradia Library` | `~/Documents/Gradia Library` |
+| My Library | `Documents\Gradia Library` | `~/Documents/Gradia Library` |
 | Settings, favorites, recents | `%APPDATA%\Gradia` | `~/Library/Application Support/Gradia` |
 
-To change the library folder or add a team folder, use **⋯ › Settings**. Your library is a plain folder of small
-`.gradia` files, so you can back it up, sync it, or put it on a shared drive.
+The library location is fixed, so it's always easy to find: use **⋯ › Open library folder**. It's a plain folder of
+small `.gradia` files, so you can back it up or copy it to another computer. To share gradients with a team, set a
+**Team folder** in **⋯ › Settings**. **Reset settings** in the same dialog puts every setting back to default and never
+touches your gradients.
+
+If you used Gradia 1.0.0 and picked a different library folder, Gradia offers once to copy those gradients into
+`Documents\Gradia Library`. The originals stay where they were.
 
 ## Uninstall
 
@@ -47,5 +52,5 @@ Uninstalling never deletes your library folder.
 | The panel is blank or grey | Close and reopen the panel. If it stays blank, reinstall. Make sure you are on After Effects 2024 or later. |
 | "Not connected to After Effects" in the status bar | Close any open After Effects dialog, then click in the panel again. |
 | "Save your project once" when capturing | Capture reads gradients from the saved project file. Use File › Save As once, then capture again. |
-| Color Shift / proGradient "not supported yet" | Gradia cannot read or write these effects yet. Select a layer that has the effect, then use **⋯ › Report an unsupported gradient** and send the saved file to support. The file contains only the effect's data, not your project. |
+| Color Shift / proGradient "not supported yet" | Gradia can't read or write these effects yet. Select a layer that has the effect, then use **⋯ › Save diagnostic**. It saves a file to your Desktop; send it to support. The file holds only the effect settings, not your project. |
 | The installer says UPIA was not found | Install or update the Creative Cloud desktop app, or use the aescripts ZXP Installer. |

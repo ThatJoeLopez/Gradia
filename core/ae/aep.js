@@ -114,6 +114,17 @@ function readGradient(bytes, id, path) {
   throw err;
 }
 
+/** Raw arbitrary-data blocks ('aRbp') of the effect at a layer + path, for diagnostics. */
+function rawBlocks(bytes, id, path) {
+  var doc = R.parse(bytes);
+  var layr = findLayerById(doc.root, id);
+  if (!layr) throw new Error('Layer not found in the saved project.');
+  var entry = resolvePath(layr, path);
+  var sspc = firstList(entry, 'sspc');
+  var scope = sspc ? (firstList(sspc.kids, 'tdgp') || sspc) : { id: 'LIST', type: 'tmp', kids: entry };
+  return R.findAll(scope, function (c) { return c.id === 'aRbp'; }).map(function (h) { return h.chunk.data; });
+}
+
 /** Version byte of a project (head[1]): 0x5f = AE 2024, 0x60 = 2025, 0x61 = 2026. */
 function projectVersionByte(bytes) {
   var doc = R.parse(bytes);
@@ -155,6 +166,6 @@ function buildGradientProject(templateBytes, native) {
 }
 
 module.exports = {
-  findLayerById: findLayerById, resolvePath: resolvePath, readGradient: readGradient,
+  findLayerById: findLayerById, resolvePath: resolvePath, readGradient: readGradient, rawBlocks: rawBlocks,
   buildGradientProject: buildGradientProject, projectVersionByte: projectVersionByte, layerId: layerId
 };

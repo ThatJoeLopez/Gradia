@@ -15,20 +15,24 @@ Setup: new project, saved once (File › Save As). One comp 1920×1080 containin
 - [ ] ZXP installs with **Install Gradia (Windows).bat** (and with the aescripts ZXP Installer).
 - [ ] Window › Extensions › Gradia opens. The status bar says Ready. Starter categories are listed.
 - [ ] No warning dialogs appear in After Effects when the panel opens.
-- [ ] Resize, dock and undock the panel. Close and reopen After Effects: settings (target, mode, size) are kept.
+- [ ] Resize, dock and undock the panel. At narrow widths the Apply to buttons wrap. Close and reopen After Effects: target, mode, size and folded sections are kept.
+- [ ] ⋯ › Settings › Reset settings asks first, then restores defaults. Gradients are untouched.
+- [ ] Coming from 1.0.0 with a custom library folder: Gradia offers once to copy those gradients into `Documents\Gradia Library`.
 
 ## 1. Library and browsing
 
-- [ ] Thumbnails render. The size slider (32–256) re-renders instantly. The ◔/▭ toggle switches conic/linear.
-- [ ] Scrolling Starter (650+ gradients) is smooth. Hovering a gradient shows the large preview.
-- [ ] Search by name. `tag:warm` finds tagged gradients. Each sort works (Library, Name, Recently used, Newest, Hue, Lightness).
+- [ ] Thumbnails render. In **View**, the size slider (32–256) re-renders instantly and Circle/Linear switches the style.
+- [ ] With **Sort: By folder**, gradients are grouped under folder headings. Clicking a heading folds it.
+- [ ] Scrolling Starter (650+ gradients) is smooth.
+- [ ] Search by name. `tag:warm` finds tagged gradients. Each sort works (By folder, Name, Recently used, Newest).
+- [ ] ☰ shows and hides the sidebar with Favorites, Recently used, folders and tags.
 - [ ] Favorites: press F or use the context menu. Recents fill after applying.
 - [ ] Folders: create, nest, and move by drag and drop and by the Move dialog. Rename (F2), duplicate (Ctrl+D), delete (Del → `.gradia-trash`).
 - [ ] Settings › click to apply: single click / double click both behave as chosen.
 
 ## 2. Apply, per target
 
-For each target: select the layer(s), pick the target in **Apply to**, double-click a multi-stop gradient with a
+For each target: select the layer(s), pick the target in **Apply to** (Shape and Layer Style show a second row), double-click a multi-stop gradient with a
 midpoint (e.g. one you edit to have 4 stops and a 30% midpoint). Check the result visually against the thumbnail.
 Then press Ctrl+Z once: the whole apply must undo in one step.
 
@@ -42,7 +46,7 @@ Then press Ctrl+Z once: the whole apply must undo in one step.
 | 2.6 | **Layer Style: Gradient Overlay** | [ ] Colors change | [ ] Style added if missing | **[ ] Pasting a shape gradient onto a style gradient works.** |
 | 2.7 | **Layer Style: Outer Glow** | [ ] Colors change and the glow switches to Gradient | [ ] Style added if missing | |
 | 2.8 | **Layer Style: Inner Glow** | [ ] as 2.7 | [ ] as 2.7 | |
-| 2.9 | Color Shift / proGradient | [ ] A clear "not supported yet" message, and nothing changes | | |
+| 2.9 | Color Shift / proGradient | [ ] A clear "isn't supported yet" message pointing to ⋯ › Save diagnostic, and nothing changes | | |
 
 Error handling:
 
@@ -70,6 +74,7 @@ For each one: set up the gradient in After Effects by hand, select the layer (or
 - [ ] An animated gradient: the note "first keyframe captured".
 - [ ] Default names are sensible. Gradients land in My Library › Captured. Renaming in the dialog works. "Open in the editor" opens it.
 - [ ] Color Shift / proGradient: a clear message plus **Save diagnostic**, and nothing is saved to the library.
+- [ ] ⋯ › Save diagnostic with a proGradient layer selected: a dated `.json` lands on the Desktop and Explorer opens with it selected. It lists every proGradient setting and no layer or comp names.
 
 ## 4. Editor
 
@@ -92,9 +97,8 @@ For each one: set up the gradient in After Effects by hand, select the layer (or
 
 Use two computers, or two user accounts, sharing one folder.
 
-- [ ] Settings › Shared team folder. It appears labelled "shared", next to My Library.
+- [ ] Settings › Team folder. It appears as "Team" (labelled "shared") next to My Library.
 - [ ] A gradient added on machine A appears on machine B within ~15 s.
 - [ ] Both edit the same gradient, A saves, then B saves: B gets "(conflict copy)" and A's version is kept.
 - [ ] Both save the same name: both are kept.
-- [ ] Read-only team folder: no rename/delete/save there. Edit → Save makes a copy in My Library.
-- [ ] Unplug the network drive: "⚠ Folder unavailable" appears and the panel keeps working.
+- [ ] Unplug the network drive: "⚠ Can't reach this folder" appears and the panel keeps working.
